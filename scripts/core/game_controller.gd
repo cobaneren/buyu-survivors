@@ -10,6 +10,7 @@ enum State { SELECT_ELEMENT, PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 @export var enemy_pool_path: NodePath
 @export var projectile_pool_path: NodePath
 @export var spell_pulse_pool_path: NodePath
+@export var hazard_zone_pool_path: NodePath
 @export var xp_gem_pool_path: NodePath
 @export var enemy_spawner_path: NodePath
 @export var level_system_path: NodePath
@@ -28,6 +29,7 @@ var _player: Player
 var _enemy_pool: NodePool
 var _projectile_pool: NodePool
 var _spell_pulse_pool: NodePool
+var _hazard_zone_pool: NodePool
 var _xp_gem_pool: NodePool
 var _enemy_spawner: EnemySpawner
 var _level_system: LevelSystem
@@ -48,6 +50,7 @@ func _ready() -> void:
 	_enemy_pool = get_node(enemy_pool_path) as NodePool
 	_projectile_pool = get_node(projectile_pool_path) as NodePool
 	_spell_pulse_pool = get_node(spell_pulse_pool_path) as NodePool
+	_hazard_zone_pool = get_node(hazard_zone_pool_path) as NodePool
 	_xp_gem_pool = get_node(xp_gem_pool_path) as NodePool
 	_enemy_spawner = get_node(enemy_spawner_path) as EnemySpawner
 	_level_system = get_node(level_system_path) as LevelSystem
@@ -58,7 +61,7 @@ func _ready() -> void:
 	_element_select_screen = get_node(element_select_screen_path) as ElementSelectScreen
 	_game_over_screen = get_node(game_over_screen_path) as GameOverScreen
 
-	_player.setup(_enemy_pool, _projectile_pool, _spell_pulse_pool, _spell_recipe, _joystick)
+	_player.setup(_enemy_pool, _projectile_pool, _spell_pulse_pool, _hazard_zone_pool, _spell_recipe, _joystick)
 	_player.health_changed.connect(_on_player_health_changed)
 	_player.died.connect(_on_player_died)
 
@@ -140,6 +143,7 @@ func restart_game() -> void:
 	_enemy_pool.release_all()
 	_projectile_pool.release_all()
 	_spell_pulse_pool.release_all()
+	_hazard_zone_pool.release_all()
 	_xp_gem_pool.release_all()
 	_enemy_spawner.reset_spawner()
 	_spell_recipe.reset("water")
@@ -240,6 +244,10 @@ func _on_upgrade_selected(option: Dictionary) -> void:
 	if id == "evolve_current":
 		_spell_recipe.evolve_current()
 		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	elif id.begins_with("fuse_"):
+		_spell_recipe.fuse_with(id.trim_prefix("fuse_"))
+		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+		_player.queue_redraw()
 	elif id.begins_with("trig_"):
 		_spell_recipe.add_trigger(id.trim_prefix("trig_"))
 		_hud.update_spell_summary(_spell_recipe.get_summary_text())

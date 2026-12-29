@@ -31,6 +31,20 @@ func evolve_current() -> bool:
 	return true
 
 
+func fuse_with(partner_id: String) -> bool:
+	var combo: Dictionary = ElementRegistry.find_combination(element_id, partner_id)
+	if combo.is_empty():
+		return false
+	var result_id: String = str(combo.get("result", ""))
+	if result_id == "" or not ElementRegistry.ELEMENTS.has(result_id):
+		return false
+	if not element_tags.has(partner_id):
+		element_tags.append(partner_id)
+	element_id = result_id
+	element_tier = 1
+	return true
+
+
 func get_spell_name() -> String:
 	return ElementRegistry.get_spell_name(element_id, element_tier)
 

@@ -2,7 +2,7 @@ class_name UpgradeCatalog
 extends RefCounted
 
 ## Seviye atlayınca sunulacak 3 parçadan 1 seçimi için yükseltme kataloğu (Seçenek A).
-## - Wiki bağımlılığına son: Evrim kartlarında bir sonraki form ve etkisi açıkça yazar.
+## - Wiki bağımlılığına son: Evrim ve Karışım kartlarında sonuç ve etkisi doğrudan yazar.
 ## - Sekme / Çekme / Patlama genel kart değil, ilgili elementlerin doğal özelliğidir.
 
 static func get_all_options(recipe: SpellRecipe = null) -> Array[Dictionary]:
@@ -37,7 +37,7 @@ static func get_all_options(recipe: SpellRecipe = null) -> Array[Dictionary]:
 		}
 	]
 
-	# Mevcut elementin bir sonraki evrimi varsa açık tarif önizlemesiyle ekle
+	# Mevcut elementin bir sonraki evrimi
 	if recipe != null and ElementRegistry.has_next_evolution(recipe.element_id, recipe.element_tier):
 		var el_data: Dictionary = recipe.get_element_data()
 		var cur_name: String = recipe.get_spell_name()
@@ -50,6 +50,27 @@ static func get_all_options(recipe: SpellRecipe = null) -> Array[Dictionary]:
 			"tag": "Evrim (%s)" % str(el_data.get("label", "")),
 			"color": el_data.get("color", Color(0.98, 0.82, 0.28)) as Color
 		})
+
+	# Mevcut elementle yapılabilen tüm karışımlar (veri odaklı tablodan!)
+	if recipe != null:
+		var combos: Array[Dictionary] = ElementRegistry.get_combinations_for(recipe.element_id)
+		var cur_label: String = str(recipe.get_element_data().get("label", recipe.element_id))
+		for combo: Dictionary in combos:
+			var partner_id: String = str(combo.get("partner", ""))
+			var result_id: String = str(combo.get("result", ""))
+			if partner_id == "" or result_id == "":
+				continue
+			var partner_label: String = str(ElementRegistry.get_element(partner_id).get("label", partner_id))
+			var result_data: Dictionary = ElementRegistry.get_element(result_id)
+			var result_label: String = str(combo.get("label", result_id))
+			var trait_text: String = str(combo.get("trait", result_data.get("trait", "")))
+			options.append({
+				"id": "fuse_%s" % partner_id,
+				"title": "%s + %s → %s" % [cur_label, partner_label, result_label],
+				"desc": "Karışım!\n%s" % trait_text,
+				"tag": "Karışım",
+				"color": result_data.get("color", Color(0.98, 0.82, 0.28)) as Color
+			})
 
 	# Genel Tetikleyiciler ("Ne zaman çalışsın?")
 	if recipe == null or not recipe.has_trigger("on_kill"):

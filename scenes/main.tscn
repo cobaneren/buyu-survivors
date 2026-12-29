@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_controller.gd" id="1_gc"]
 [ext_resource type="Script" path="res://scripts/world/arena_background.gd" id="2_bg"]
@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/level_up_screen.tscn" id="14_lvl_ui"]
 [ext_resource type="PackedScene" path="res://scenes/spell_pulse.tscn" id="15_pulse"]
 [ext_resource type="PackedScene" path="res://scenes/ui/element_select_screen.tscn" id="16_elsel"]
+[ext_resource type="PackedScene" path="res://scenes/hazard_zone.tscn" id="17_hazard"]
 
 [node name="Main" type="Node2D"]
 
@@ -47,6 +48,12 @@ scene = ExtResource("15_pulse")
 initial_size = 24
 max_size = 96
 
+[node name="HazardZonePool" type="Node2D" parent="."]
+script = ExtResource("3_pool")
+scene = ExtResource("17_hazard")
+initial_size = 16
+max_size = 48
+
 [node name="Player" parent="." instance=ExtResource("5_player")]
 
 [node name="EnemySpawner" type="Node" parent="."]
@@ -75,6 +82,7 @@ player_path = NodePath("../Player")
 enemy_pool_path = NodePath("../EnemyPool")
 projectile_pool_path = NodePath("../ProjectilePool")
 spell_pulse_pool_path = NodePath("../SpellPulsePool")
+hazard_zone_pool_path = NodePath("../HazardZonePool")
 xp_gem_pool_path = NodePath("../XpGemPool")
 enemy_spawner_path = NodePath("../EnemySpawner")
 level_system_path = NodePath("../LevelSystem")
