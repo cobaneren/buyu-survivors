@@ -1,0 +1,159 @@
+name: Release (Android APK & Windows Zip)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_TEMPLATE_DIR: "4.8.stable"
+  ANDROID_APK_NAME: "buyu-survivors.apk"
+  WINDOWS_ZIP_NAME: "buyu-survivors-windows.zip"
+
+jobs:
+  build-and-release:
+    name: Build Signed APK & Windows Zip
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Godot 4.8-stable and export templates
+        run: |
+          set -euo pipefail
+          GODOT_ZIP="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          TEMPLATES_TPZ="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+
+          curl -sSLf "${BASE_URL}/${GODOT_ZIP}" -o "/tmp/${GODOT_ZIP}"
+          unzip -q "/tmp/${GODOT_ZIP}" -d /tmp/godot
+          sudo mv "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+
+          curl -sSLf "${BASE_URL}/${TEMPLATES_TPZ}" -o "/tmp/${TEMPLATES_TPZ}"
+          TEMPLATE_DEST="${HOME}/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+          mkdir -p "${TEMPLATE_DEST}"
+          unzip -q "/tmp/${TEMPLATES_TPZ}" -d /tmp/templates
+          mv /tmp/templates/templates/* "${TEMPLATE_DEST}/"
+
+          mkdir -p "${HOME}/.config/godot"
+          cat <<EOF > "${HOME}/.config/godot/editor_settings-4.8.tres"
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          EOF
+
+          rm -rf "/tmp/${GODOT_ZIP}" "/tmp/${TEMPLATES_TPZ}" /tmp/godot /tmp/templates
+          godot --version
+
+      - name: Validate project and GDScript (headless)
+        run: |
+          set -euo pipefail
+          godot --headless --path . --import --quit
+          godot --headless --path . --quit
+
+      - name: Compute versionName and increasing versionCode
+        id: version
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW_TAG="${GITHUB_REF_NAME}"
+            VERSION_NAME="${RAW_TAG#v}"
+            if [[ ! "${VERSION_NAME}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::Tag must follow vMAJOR.MINOR.PATCH (got: ${RAW_TAG})"
+              exit 1
+            fi
+            MAJOR="${BASH_REMATCH[1]}"
+            MINOR="${BASH_REMATCH[2]}"
+            PATCH="${BASH_REMATCH[3]}"
+            VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+          else
+            VERSION_NAME="0.0.0-ci.${GITHUB_RUN_NUMBER}"
+            VERSION_CODE="${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version_name=${VERSION_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "version_code=${VERSION_CODE}" >> "${GITHUB_OUTPUT}"
+          echo "Version: ${VERSION_NAME} (versionCode=${VERSION_CODE})"
+
+          sed -i -E "s|^version/code=[0-9]+|version/code=${VERSION_CODE}|" export_presets.cfg
+          sed -i -E "s|^version/name=\".*\"|version/name=\"${VERSION_NAME}\"|" export_presets.cfg
+
+      - name: Prepare Android release keystore from Secrets
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_KEYSTORE_BASE64}" || -z "${ANDROID_KEYSTORE_PASSWORD}" || -z "${ANDROID_KEY_ALIAS}" || -z "${ANDROID_KEY_PASSWORD}" ]]; then
+            echo "::error::Missing Android signing secrets. Follow docs/ANDROID_IMZA_KURULUM.md to add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+          KEYSTORE_PATH="${RUNNER_TEMP}/release.keystore"
+          echo "${ANDROID_KEYSTORE_BASE64}" | tr -d '\n\r ' | base64 --decode > "${KEYSTORE_PATH}"
+          echo "path=${KEYSTORE_PATH}" >> "${GITHUB_OUTPUT}"
+
+      - name: Export signed Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ steps.keystore.outputs.path }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/android
+          godot --headless --path . --export-release "Android" "build/android/${ANDROID_APK_NAME}"
+          ls -lh "build/android/${ANDROID_APK_NAME}"
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "${APKSIGNER}" verify --print-certs "build/android/${ANDROID_APK_NAME}"
+
+      - name: Export Windows Desktop zip
+        run: |
+          set -euo pipefail
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows Desktop" "build/windows/BuyuSurvivors.exe"
+          (cd build/windows && zip -r "../${WINDOWS_ZIP_NAME}" .)
+          ls -lh "build/${WINDOWS_ZIP_NAME}"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.keystore"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: buyu-survivors-${{ steps.version.outputs.version_name }}
+          path: |
+            build/android/${{ env.ANDROID_APK_NAME }}
+            build/${{ env.WINDOWS_ZIP_NAME }}
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            build/android/${{ env.ANDROID_APK_NAME }}
+            build/${{ env.WINDOWS_ZIP_NAME }}

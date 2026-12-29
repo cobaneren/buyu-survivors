@@ -1,0 +1,26 @@
+# Godot 4 generated files
+.godot/
+/android/
+export.cfg
+export_presets.cfg.bak
+
+# Builds
+build/
+*.apk
+*.aab
+*.exe
+*.pck
+*.zip
+
+# Secrets & signing keys — NEVER commit these
+*.keystore
+*.jks
+*.base64
+*.p12
+.env
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.tmp
+*~
