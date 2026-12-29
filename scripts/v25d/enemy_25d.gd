@@ -169,7 +169,16 @@ func is_alive() -> bool:
 
 func _get_status_tint() -> Color:
 	if _slow_factor >= 0.65:
-		return Color(0.68, 0.92, 1.0, 1.0)
+		return Color(0.55, 0.92, 1.0, 1.0)
+	match element_tag:
+		&"fire":
+			return Color(1.0, 0.68, 0.52, 1.0)
+		&"water":
+			return Color(0.62, 0.88, 1.0, 1.0)
+		&"earth":
+			return Color(1.0, 0.88, 0.55, 1.0)
+		&"wind":
+			return Color(0.62, 1.0, 0.78, 1.0)
 	if _slow_factor > 0.05:
 		return Color(0.86, 0.88, 1.0, 1.0)
 	return Color.WHITE

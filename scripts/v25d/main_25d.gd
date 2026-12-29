@@ -1,6 +1,8 @@
 extends Node3D
 
 ## Vertical slice orchestrator for the 2.5D Android-first Büyü Survivors game.
+## Now uses independent multi-slot auto-casting (up to 4 spells active at once)
+## so elemental reactions happen naturally with single-hand play.
 
 @onready var _camera: Camera3D = $Camera3D
 @onready var _floor: MeshInstance3D = $ArenaFloor
@@ -15,14 +17,12 @@ extends Node3D
 @onready var _joystick: FloatingJoystick = $HUDLayer/FloatingJoystick
 
 var _elements: Dictionary = {}
-var _element_levels: Dictionary = {}
-var _current_element_id: StringName = &"water"
 
 var _spawn_timer: float = 0.7
 var _elapsed: float = 0.0
 var _kills: int = 0
 var _xp: int = 0
-var _xp_to_next: int = 6
+var _xp_to_next: int = 5
 var _level: int = 1
 var _game_over: bool = false
 var _level_up_open: bool = false
@@ -39,7 +39,9 @@ var _xp_label: Label
 var _stats_label: Label
 var _reaction_label: Label
 var _reaction_timer: float = 0.0
-var _element_buttons: Dictionary = {}
+var _slot_panels: Dictionary = {}
+var _slot_bars: Dictionary = {}
+var _slot_labels: Dictionary = {}
 var _level_up_modal: LevelUp25D
 var _pause_panel: PanelContainer
 var _gameover_panel: PanelContainer
@@ -47,7 +49,7 @@ var _gameover_summary: Label
 
 
 func _ready() -> void:
-	_reset_elements()
+	_elements = SpellDefinition.create_default_elements()
 	_setup_environment()
 	_setup_floor()
 	_setup_pools()
@@ -55,26 +57,16 @@ func _ready() -> void:
 
 	_player.joystick = _joystick
 	_player.enemy_pool = _enemy_pool
-	_player.current_spell = _elements[_current_element_id]
 	_player.health_changed.connect(_on_player_health_changed)
 	_player.died.connect(_on_player_died)
 	_player.cast_requested.connect(_on_player_cast_requested)
+	_player.slots_changed.connect(_refresh_slot_hud)
 
 	_camera.fov = 30.0
 	_camera.rotation_degrees = Vector3(-50.0, 0.0, 0.0)
 	_camera.global_position = _player.global_position + _cam_offset
 
 	_start_run()
-
-
-func _reset_elements() -> void:
-	_elements = SpellDefinition.create_default_elements()
-	_element_levels = {
-		&"fire": 1,
-		&"water": 1,
-		&"earth": 1,
-		&"wind": 1,
-	}
 
 
 func _setup_environment() -> void:
@@ -116,11 +108,11 @@ func _setup_pools() -> void:
 		var p := SpellProjectile25D.new()
 		p.hit_enemy.connect(_on_projectile_hit_enemy)
 		return p
-	, 48)
+	, 64)
 
 	_ground_mark_pool.configure(func() -> Node3D:
 		return GroundMark25D.new()
-	, 36)
+	, 40)
 
 	_xp_pool.configure(func() -> Node3D:
 		var gem := XpGem25D.new()
@@ -132,11 +124,11 @@ func _setup_pools() -> void:
 		var fx := SpellEffect25D.new()
 		fx.triggered.connect(_on_area_effect_triggered)
 		return fx
-	, 16)
+	, 20)
 
 	_damage_number_pool.configure(func() -> Node3D:
 		return DamageNumber25D.new()
-	, 32)
+	, 40)
 
 
 func _setup_hud() -> void:
@@ -176,7 +168,7 @@ func _setup_hud() -> void:
 	_xp_bar.value = 0
 	bars_box.add_child(_xp_bar)
 	_xp_label = Label.new()
-	_xp_label.text = "Sv. 1  •  XP: 0 / 6"
+	_xp_label.text = "Sv. 1  •  XP: 0 / 5"
 	_xp_label.add_theme_font_size_override("font_size", 12)
 	bars_box.add_child(_xp_label)
 
@@ -210,21 +202,41 @@ func _setup_hud() -> void:
 	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_vbox.add_child(mid_spacer)
 
-	# Bottom element selector bar
-	var elem_bar := HBoxContainer.new()
-	elem_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	elem_bar.add_theme_constant_override("separation", 10)
-	elem_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root_vbox.add_child(elem_bar)
+	# Read-only 4-slot auto-cast status bar with live cooldown bars
+	var slot_bar := HBoxContainer.new()
+	slot_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	slot_bar.add_theme_constant_override("separation", 10)
+	slot_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_vbox.add_child(slot_bar)
 
 	for id in [&"fire", &"water", &"earth", &"wind"]:
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(114, 52)
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.pressed.connect(_select_element.bind(id))
-		_element_buttons[id] = btn
-		elem_bar.add_child(btn)
-	_refresh_element_buttons()
+		var def := _elements[id] as SpellDefinition
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size = Vector2(118, 52)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 4)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(vb)
+
+		var lbl := Label.new()
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.text = def.display_name
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(lbl)
+
+		var cd_bar := _create_bar(def.color, 6.0)
+		cd_bar.custom_minimum_size = Vector2(96, 6)
+		cd_bar.max_value = 1.0
+		cd_bar.value = 0.0
+		cd_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(cd_bar)
+
+		_slot_panels[id] = panel
+		_slot_labels[id] = lbl
+		_slot_bars[id] = cd_bar
+		slot_bar.add_child(panel)
 
 	_level_up_modal = LevelUp25D.new()
 	_level_up_modal.element_picked.connect(_on_level_up_element_picked)
@@ -327,41 +339,44 @@ func _apply_safe_area_margins() -> void:
 	_hud_margin.add_theme_constant_override("margin_bottom", pad_bottom)
 
 
-func _select_element(id: StringName) -> void:
-	_current_element_id = id
-	_player.current_spell = _elements[id]
-	_refresh_element_buttons()
-
-
-func _refresh_element_buttons() -> void:
-	for id in _element_buttons.keys():
-		var btn := _element_buttons[id] as Button
+func _refresh_slot_hud() -> void:
+	for id in [&"fire", &"water", &"earth", &"wind"]:
 		var def := _elements[id] as SpellDefinition
-		var lv: int = int(_element_levels.get(id, 1))
-		btn.text = "%s (Sv.%d)" % [def.display_name, lv]
+		var slot := _player.get_slot(id)
+		var panel := _slot_panels[id] as PanelContainer
+		var lbl := _slot_labels[id] as Label
+		var bar := _slot_bars[id] as ProgressBar
 		var style := StyleBoxFlat.new()
 		style.set_corner_radius_all(8)
-		style.set_border_width_all(3 if id == _current_element_id else 1)
-		style.border_color = def.color if id == _current_element_id else def.color.darkened(0.45)
-		style.bg_color = def.color.darkened(0.55) if id == _current_element_id else Color(0.1, 0.1, 0.14, 0.85)
-		btn.add_theme_stylebox_override("normal", style)
-		btn.add_theme_stylebox_override("hover", style)
-		btn.add_theme_stylebox_override("pressed", style)
+		style.set_content_margin_all(6)
+		if slot != null:
+			style.bg_color = def.color.darkened(0.68)
+			style.border_color = def.color
+			style.set_border_width_all(2)
+			lbl.text = "%s Sv.%d" % [def.display_name, slot.level]
+			lbl.modulate = Color.WHITE
+			bar.visible = true
+		else:
+			style.bg_color = Color(0.08, 0.08, 0.11, 0.55)
+			style.border_color = Color(0.26, 0.26, 0.32, 0.55)
+			style.set_border_width_all(1)
+			lbl.text = "%s (Kilitli)" % def.display_name
+			lbl.modulate = Color(0.6, 0.6, 0.68, 0.7)
+			bar.visible = false
+		panel.add_theme_stylebox_override("panel", style)
 
 
 func _start_run() -> void:
 	get_tree().paused = false
-	_reset_elements()
-	_current_element_id = &"water"
-	_player.current_spell = _elements[_current_element_id]
+	_elements = SpellDefinition.create_default_elements()
 	_game_over = false
 	_level_up_open = false
 	_elapsed = 0.0
 	_kills = 0
 	_xp = 0
 	_level = 1
-	_xp_to_next = 6
-	_spawn_timer = 0.5
+	_xp_to_next = 5
+	_spawn_timer = 0.45
 	_pause_panel.visible = false
 	_gameover_panel.visible = false
 	_level_up_modal.visible = false
@@ -372,11 +387,12 @@ func _start_run() -> void:
 	_xp_pool.release_all()
 	_effect_pool.release_all()
 	_damage_number_pool.release_all()
-	_player.reset_state()
+	# Start with Water unlocked; Level 2 unlocks a 2nd auto-cast spell for reactions!
+	_player.reset_state(&"water", _elements[&"water"])
 	_camera.global_position = _player.global_position + _cam_offset
 	_refresh_xp_ui()
-	_refresh_element_buttons()
-	for _i in range(5):
+	_refresh_slot_hud()
+	for _i in range(6):
 		_spawn_enemy()
 
 
@@ -391,6 +407,12 @@ func _process(delta: float) -> void:
 		_reaction_timer -= delta
 		_reaction_label.modulate.a = clampf(_reaction_timer * 1.4, 0.0, 1.0)
 
+	# Live cooldown progress on bottom HUD slots
+	for id in _slot_bars.keys():
+		var slot := _player.get_slot(id)
+		if slot != null:
+			(_slot_bars[id] as ProgressBar).value = 1.0 - slot.get_cooldown_ratio()
+
 	if get_tree().paused or _game_over:
 		return
 
@@ -398,7 +420,7 @@ func _process(delta: float) -> void:
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
 		_spawn_enemy()
-		var rate := maxf(0.24, 1.02 - _elapsed * 0.012)
+		var rate := maxf(0.24, 1.0 - _elapsed * 0.012)
 		_spawn_timer = rate
 
 	var desired_cam := _player.global_position + _cam_offset
@@ -416,11 +438,11 @@ func _spawn_enemy() -> void:
 	if enemy == null:
 		return
 	var angle := randf() * TAU
-	var dist := randf_range(11.5, 14.5)
+	var dist := randf_range(10.5, 13.5)
 	var pos := _player.global_position + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
 	pos.x = clampf(pos.x, -25.0, 25.0)
 	pos.z = clampf(pos.z, -25.0, 25.0)
-	var hp_mult := 1.0 + _elapsed * 0.016
+	var hp_mult := 1.0 + _elapsed * 0.015
 	var spd_mult := clampf(1.0 + _elapsed * 0.004, 1.0, 1.45)
 	enemy.spawn(_enemy_pool, _player, pos, hp_mult, spd_mult)
 
@@ -429,12 +451,14 @@ func _on_player_cast_requested(origin: Vector3, target_pos: Vector3, def: SpellD
 	if def.delivery_type == SpellDefinition.DeliveryType.SKY_STRIKE:
 		var fx := _effect_pool.acquire() as SpellEffect25D
 		if fx != null:
-			fx.activate(_effect_pool, SpellEffect25D.Mode.SKY_STRIKE, target_pos, def, 1.15)
+			var world_r := maxf(1.9, def.radius * 1.85)
+			fx.activate(_effect_pool, SpellEffect25D.Mode.SKY_STRIKE, target_pos, def, world_r, 1.2)
 		return
 	if def.delivery_type == SpellDefinition.DeliveryType.ZONE:
 		var fx := _effect_pool.acquire() as SpellEffect25D
 		if fx != null:
-			fx.activate(_effect_pool, SpellEffect25D.Mode.ZONE, target_pos, def, 1.0)
+			var world_r := maxf(2.2, def.radius * 2.0)
+			fx.activate(_effect_pool, SpellEffect25D.Mode.ZONE, target_pos, def, world_r, 1.05)
 		return
 
 	var dir := Vector3(target_pos.x - origin.x, 0.0, target_pos.z - origin.z)
@@ -455,17 +479,16 @@ func _on_player_cast_requested(origin: Vector3, target_pos: Vector3, def: SpellD
 
 	var mark := _ground_mark_pool.acquire() as GroundMark25D
 	if mark != null:
-		mark.activate(_ground_mark_pool, origin, def.color, 0.65, 0.24, 0.26, 1.45)
+		mark.activate(_ground_mark_pool, origin, def.color, 0.65, 0.22, 0.24, 1.4)
 
 
-func _on_area_effect_triggered(center: Vector3, def: SpellDefinition, damage_mult: float) -> void:
-	var r := maxf(1.2, def.radius * 1.45)
-	var r_sq := r * r
+func _on_area_effect_triggered(center: Vector3, def: SpellDefinition, world_radius: float, damage_mult: float) -> void:
+	var r_sq := world_radius * world_radius
 	var dmg := def.damage * damage_mult
 
 	var mark := _ground_mark_pool.acquire() as GroundMark25D
 	if mark != null:
-		mark.activate(_ground_mark_pool, center, def.color, r * 0.9, 0.52, 0.34, 1.35)
+		mark.activate(_ground_mark_pool, center, def.color, world_radius * 0.95, 0.45, 0.34, 1.2)
 
 	for node in _enemy_pool.get_active().duplicate():
 		var e := node as Enemy25D
@@ -474,7 +497,7 @@ func _on_area_effect_triggered(center: Vector3, def: SpellDefinition, damage_mul
 		var dx := e.global_position.x - center.x
 		var dz := e.global_position.z - center.z
 		if dx * dx + dz * dz <= r_sq:
-			_apply_spell_hit(e, def, dmg, Vector3(dx, 0.0, dz), center)
+			_apply_spell_hit(e, def, dmg, Vector3(dx, 0.0, dz), e.global_position)
 
 
 func _on_projectile_hit_enemy(enemy_node: Node3D, def: SpellDefinition, hit_pos: Vector3) -> void:
@@ -486,32 +509,32 @@ func _on_projectile_hit_enemy(enemy_node: Node3D, def: SpellDefinition, hit_pos:
 
 	var mark := _ground_mark_pool.acquire() as GroundMark25D
 	if mark != null:
-		mark.activate(_ground_mark_pool, enemy.global_position, def.color, def.radius * 0.85, 0.34, 0.3, 1.4)
+		mark.activate(_ground_mark_pool, enemy.global_position, def.color, def.radius * 0.85, 0.3, 0.28, 1.4)
 
 
 func _apply_spell_hit(enemy: Enemy25D, def: SpellDefinition, dmg: float, push_dir: Vector3, impact_pos: Vector3) -> void:
 	var reaction := AlchemySystem.try_react(enemy.element_tag, def.element_id, enemy.reaction_cooldown)
 	if not reaction.is_empty():
 		enemy.trigger_reaction_cooldown()
-		_trigger_reaction_aoe(impact_pos, dmg, reaction)
+		_trigger_reaction_aoe(impact_pos, dmg, reaction, enemy)
 	else:
 		enemy.apply_hit(dmg, push_dir, def.knockback, def.cc_slow, def.cc_duration, def.element_id)
 		_spawn_damage_number(enemy.global_position, str(int(round(dmg))), def.color.lightened(0.25), false)
 
 
-func _trigger_reaction_aoe(center: Vector3, base_damage: float, reaction: Dictionary) -> void:
-	var radius: float = reaction.get("radius", 2.2)
+func _trigger_reaction_aoe(center: Vector3, base_damage: float, reaction: Dictionary, trigger_enemy: Enemy25D) -> void:
+	var radius: float = reaction.get("radius", 2.3)
 	var r_sq := radius * radius
-	var dmg: float = base_damage * reaction.get("damage_mult", 1.35)
+	var dmg: float = base_damage * reaction.get("damage_mult", 1.4)
 	var col: Color = reaction.get("color", Color.WHITE)
-	var knock: float = reaction.get("knockback", 5.0)
+	var knock: float = reaction.get("knockback", 5.5)
 	var slow: float = reaction.get("slow", 0.35)
 	var slow_dur: float = reaction.get("slow_duration", 1.5)
 	var rname := String(reaction.get("name", "Tepkime!"))
 
 	var mark := _ground_mark_pool.acquire() as GroundMark25D
 	if mark != null:
-		mark.activate(_ground_mark_pool, center, col, radius * 0.95, 0.55, 0.35, 1.35)
+		mark.activate(_ground_mark_pool, center, col, radius, 0.52, 0.38, 1.28)
 
 	for node in _enemy_pool.get_active().duplicate():
 		var e := node as Enemy25D
@@ -520,9 +543,11 @@ func _trigger_reaction_aoe(center: Vector3, base_damage: float, reaction: Dictio
 		var dx := e.global_position.x - center.x
 		var dz := e.global_position.z - center.z
 		if dx * dx + dz * dz <= r_sq:
-			e.apply_hit(dmg, Vector3(dx, 0.0, dz), knock, slow, slow_dur, &"")
+			# Preserve unrelated enemy tags so chains keep flowing cleanly
+			var preserve_tag := &"" if e == trigger_enemy else e.element_tag
+			e.apply_hit(dmg, Vector3(dx, 0.0, dz), knock, slow, slow_dur, preserve_tag)
 
-	_spawn_damage_number(center, rname, col, true)
+	_spawn_damage_number(center, "%s %d" % [rname, int(round(dmg))], col, true)
 	_reaction_label.text = rname
 	_reaction_label.modulate = col
 	_reaction_timer = 1.0
@@ -552,7 +577,7 @@ func _on_xp_collected(value: int) -> void:
 	if _xp >= _xp_to_next:
 		_xp -= _xp_to_next
 		_level += 1
-		_xp_to_next = int(round(_xp_to_next * 1.35 + 2.0))
+		_xp_to_next = int(round(_xp_to_next * 1.32 + 2.0))
 		_open_level_up()
 	_refresh_xp_ui()
 
@@ -561,25 +586,12 @@ func _open_level_up() -> void:
 	_level_up_open = true
 	_joystick.reset()
 	get_tree().paused = true
-	_level_up_modal.open_for_level(_level, _elements, _element_levels)
+	_level_up_modal.open_for_level(_level, _elements, _player)
 
 
 func _on_level_up_element_picked(id: StringName) -> void:
 	var def := _elements[id] as SpellDefinition
-	var next_lv: int = int(_element_levels.get(id, 1)) + 1
-	_element_levels[id] = next_lv
-
-	def.damage += 4.5
-	def.radius = minf(2.4, def.radius + 0.14)
-	def.cooldown = maxf(0.24, def.cooldown * 0.92)
-	if id == &"water" and next_lv % 2 == 0:
-		def.projectile_count = mini(5, def.projectile_count + 1)
-	elif id == &"wind" and next_lv % 2 == 0:
-		def.projectile_count = mini(7, def.projectile_count + 1)
-
-	_current_element_id = id
-	_player.current_spell = def
-	_refresh_element_buttons()
+	_player.add_or_upgrade_element(id, def)
 	_level_up_open = false
 	get_tree().paused = false
 
