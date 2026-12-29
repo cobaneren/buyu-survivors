@@ -89,9 +89,9 @@ func _draw() -> void:
 	var count: int = 1 + _tier
 	var orbit_r: float = 82.0 + float(_tier - 1) * 18.0
 	var stone_r: float = 16.0 + float(_tier - 1) * 5.0
-	draw_arc(Vector2.ZERO, orbit_r, 0.0, TAU, 40, Color(0.76, 0.56, 0.34, 0.18), 2.0)
+	draw_arc(Vector2.ZERO, orbit_r, 0.0, TAU, 40, Color(0.96, 0.73, 0.20, 0.20), 2.0)
 	for i: int in range(count):
 		var ang: float = _angle + (float(i) * TAU / float(count))
 		var p: Vector2 = Vector2.from_angle(ang) * orbit_r
-		draw_circle(p, stone_r, Color(0.68, 0.50, 0.30))
-		draw_arc(p, stone_r, 0.0, TAU, 10, Color(0.92, 0.80, 0.58), 2.5)
+		draw_circle(p, stone_r, Color(0.86, 0.62, 0.16))
+		draw_arc(p, stone_r, 0.0, TAU, 10, Color(1.0, 0.88, 0.55), 2.5)
