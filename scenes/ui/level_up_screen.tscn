@@ -19,7 +19,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.03, 0.05, 0.12, 0.82)
+color = Color(0.03, 0.05, 0.12, 0.84)
 
 [node name="SafeArea" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -29,16 +29,16 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 36
-theme_override_constants/margin_top = 28
+theme_override_constants/margin_top = 24
 theme_override_constants/margin_right = 36
-theme_override_constants/margin_bottom = 28
+theme_override_constants/margin_bottom = 24
 
 [node name="Center" type="CenterContainer" parent="SafeArea"]
 layout_mode = 2
 
 [node name="Container" type="VBoxContainer" parent="SafeArea/Center"]
 layout_mode = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 22
 
 [node name="TitleLabel" type="Label" parent="SafeArea/Center/Container"]
 layout_mode = 2
@@ -48,26 +48,43 @@ horizontal_alignment = 1
 
 [node name="CardsRow" type="HBoxContainer" parent="SafeArea/Center/Container"]
 layout_mode = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 20
 alignment = 1
 
 [node name="Card1" type="Button" parent="SafeArea/Center/Container/CardsRow"]
-custom_minimum_size = Vector2(270, 230)
+custom_minimum_size = Vector2(275, 225)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 text = "Seçenek 1"
 autowrap_mode = 2
 
 [node name="Card2" type="Button" parent="SafeArea/Center/Container/CardsRow"]
-custom_minimum_size = Vector2(270, 230)
+custom_minimum_size = Vector2(275, 225)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 text = "Seçenek 2"
 autowrap_mode = 2
 
 [node name="Card3" type="Button" parent="SafeArea/Center/Container/CardsRow"]
-custom_minimum_size = Vector2(270, 230)
+custom_minimum_size = Vector2(275, 225)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 text = "Seçenek 3"
 autowrap_mode = 2
+
+[node name="ActionsRow" type="HBoxContainer" parent="SafeArea/Center/Container"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="RerollButton" type="Button" parent="SafeArea/Center/Container/ActionsRow"]
+custom_minimum_size = Vector2(210, 54)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "Yenile (2)"
+
+[node name="SkipButton" type="Button" parent="SafeArea/Center/Container/ActionsRow"]
+custom_minimum_size = Vector2(290, 54)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Pas Geç (+1 Yenile, +15 Can)"

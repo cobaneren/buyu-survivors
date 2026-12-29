@@ -87,6 +87,13 @@ func apply_upgrade(option_id: String) -> void:
 			health_changed.emit(current_hp, max_hp)
 
 
+func heal(amount: int) -> void:
+	if amount <= 0 or current_hp <= 0:
+		return
+	current_hp = mini(max_hp, current_hp + amount)
+	health_changed.emit(current_hp, max_hp)
+
+
 func _physics_process(delta: float) -> void:
 	var input_vec: Vector2 = _read_move_input()
 	velocity = input_vec * move_speed
@@ -193,4 +200,7 @@ func _draw() -> void:
 	# Asa / yön göstergesi
 	var tip: Vector2 = _facing * 26.0
 	draw_line(_facing * 10.0, tip, Color(0.85, 0.72, 0.48), 3.0)
-	draw_circle(tip, 4.5, Color(0.35, 0.88, 1.0))
+	var orb_color: Color = Color(0.35, 0.88, 1.0)
+	if _recipe != null:
+		orb_color = _recipe.get_element_data().get("color", orb_color) as Color
+	draw_circle(tip, 5.0, orb_color)

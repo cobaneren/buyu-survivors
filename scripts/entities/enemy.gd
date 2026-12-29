@@ -14,6 +14,8 @@ var _pool: NodePool
 var _on_killed: Callable
 var _alive: bool = false
 var _hit_flash_timer: float = 0.0
+var _slow_timer: float = 0.0
+var _slow_factor: float = 0.0
 var _overlapping_player: Player = null
 
 
@@ -29,6 +31,8 @@ func spawn(pool: NodePool, target: Player, spawn_pos: Vector2, on_killed: Callab
 	_hp = max_hp
 	_alive = true
 	_hit_flash_timer = 0.0
+	_slow_timer = 0.0
+	_slow_factor = 0.0
 	_overlapping_player = null
 	global_position = spawn_pos
 	set_deferred("monitoring", true)
@@ -46,6 +50,8 @@ func reset_for_pool() -> void:
 	_hp = max_hp
 	_overlapping_player = null
 	_hit_flash_timer = 0.0
+	_slow_timer = 0.0
+	_slow_factor = 0.0
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
 
@@ -54,13 +60,31 @@ func is_alive() -> bool:
 	return _alive
 
 
+func apply_knockback(force: Vector2) -> void:
+	if _alive:
+		global_position += force
+
+
+func apply_slow(factor: float, duration: float = 1.2) -> void:
+	if not _alive:
+		return
+	_slow_factor = maxf(_slow_factor, clampf(factor, 0.0, 0.75))
+	_slow_timer = maxf(_slow_timer, duration)
+
+
 func _physics_process(delta: float) -> void:
 	if not _alive or _target == null:
 		return
 
+	if _slow_timer > 0.0:
+		_slow_timer -= delta
+		if _slow_timer <= 0.0:
+			_slow_factor = 0.0
+
+	var effective_speed: float = move_speed * (1.0 - _slow_factor)
 	var to_player: Vector2 = _target.global_position - global_position
 	if to_player.length_squared() > 1.0:
-		global_position += to_player.normalized() * move_speed * delta
+		global_position += to_player.normalized() * effective_speed * delta
 
 	if _overlapping_player != null:
 		_overlapping_player.take_damage(contact_damage)

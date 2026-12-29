@@ -3,76 +3,66 @@
 Godot 4.8-stable (GDScript) ile **Android** ve **PC (Windows)** için tek proje, yatay ekran, büyü temalı survivors oyunu.
 
 ## 1. Çekirdek Oyun Döngüsü
-- Oyuncu serbestçe yürür; aktif büyü **en yakın düşmana otomatik atılır**.
-- Düşmanlar dalgalar halinde oyuncuya yaklaşır; temas halinde oyuncuya hasar verir.
-- Oyuncu seviye atladığında **3 rastgele parçadan 1'ini** seçer.
-- Hedef: **60 FPS**, basit/okunabilir görsel dil, her ekran oranına uyan arayüz.
+- Oyun başında oyuncu **1 ana element** seçer (Ateş, Su, Toprak, Rüzgâr).
+- **Tek ana büyü slotu** vardır; karar yükü düşük, mobil ekran okunaklıdır.
+- Oyuncu yürür; ana büyü **en yakın düşmana otomatik atılır**.
+- Düşmanlar ölünce havuzlu **XP taşı** düşer. Seviye atlayınca **3 karttan 1'i** seçilir.
+- **Kötü RNG yumuşatma:** Her seviye atlamada **Yenile (Reroll)** ve **Pas Geç (+1 Yenile, +15 Can)** seçenekleri vardır.
+- **Wiki bağımlılığına son:** Her kartta evrim/karışım sonucu ve etkisi doğrudan yazar.
+- Hedef: **60 FPS**, basit ve okunaklı şekiller, her ekran oranına uyan arayüz.
 
-## 2. Büyü Sistemi
+## 2. Büyü Sistemi (Seçenek A — Element Kimliği)
 ```text
-Büyü = Çekirdek + Tetikleyici + Dönüştürücü
+Büyü = Çekirdek Element (doğal efekt) + Tetikleyici (ne zaman?) + Şekil Dönüştürücü (nasıl çoğalsın/büyüsün?)
 ```
 - **Zincir sınırı:** Bir büyü zinciri en fazla **6 kez** tetiklenebilir.
+- **Veri odaklı genişletilebilirlik:** Elementler ve karışımlar `ElementRegistry` tablosunda tutulur; ileride 2. ve 3. kademe karışımlar (ör. `Elektrik + Ateş → Plazma` gibi) tek satır tablo girdisiyle eklenebilir.
 
 ### Element Evrimleri (aynı element eklenince)
-| Element | Seviye 1 | Seviye 2 | Seviye 3 |
-| --- | --- | --- | --- |
-| **Ateş** | Ateş Topu | Alev Işını | Meteor |
-| **Su** | Su Damlası | Dalga | Tsunami |
-| **Toprak** | Taş | Dev Kaya | Deprem |
-| **Rüzgâr** | Rüzgâr Bıçağı | Hortum | Fırtına |
+| Element | Kademe 1 | Kademe 2 | Kademe 3 | Doğal Kimlik |
+| --- | --- | --- | --- | --- |
+| **Ateş** | Ateş Topu | Alev Işını | Meteor | Yüksek hasar, doğal patlama |
+| **Su** | Su Damlası | Dalga | Tsunami | Hızlı akış, doğal itme |
+| **Toprak** | Taş | Dev Kaya | Deprem | Ağır darbe, doğal sarsıntı/yavaşlatma |
+| **Rüzgâr** | Rüzgâr Bıçağı | Hortum | Fırtına | Hızlı hareket, doğal delip geçme |
 
-### Element Karışımları (farklı element birleşince)
-| Karışım | Yeni Element | Etki |
+### Element Karışımları (Adım 5'te aktif edilecek, tablo hazır)
+| Karışım | Yeni Element | Doğal Etki |
 | --- | --- | --- |
-| **Su + Rüzgâr** | Buz | Dondurur, donan düşman kırılır |
-| **Ateş + Rüzgâr** | Elektrik | Düşmanlar arasında sıçrar |
-| **Ateş + Toprak** | Lav | Yakan göl oluşturur |
+| **Su + Rüzgâr** | Buz | Dondurur, donan kırılır |
+| **Ateş + Rüzgâr** | Elektrik | Düşmanlar arasında doğal sıçrar / seker |
+| **Ateş + Toprak** | Lav | Yakan göl bırakır |
 | **Su + Ateş** | Kaynar Girdap | Düşmanları içine çeker |
 | **Toprak + Rüzgâr** | Kum | Kalıcı alan, zamanla hasar |
 | **Su + Toprak** | Sarmaşık | Kök salar, düşmanı sıkar |
 
-### Tetikleyiciler
-- **Çarpınca**
-- **Sekince**
+> **İleri kademe karışım notu:** `ElementRegistry.COMBINATIONS` sıralı anahtar (`"a+b"`) yapısıyla çalışır; ileride `"electric+fire"` gibi hibrit karışımlar doğrudan eklenebilir.
+
+### Genel Tetikleyiciler ("Ne zaman çalışsın?")
+- **Çarpınca** (varsayılan)
 - **Düşman ölünce**
 - **Süre dolunca**
 
-### Dönüştürücüler
-- **Bölün**
-- **Büyü**
-- **Çek**
-- **Patla**
+### Genel Şekil Dönüştürücüler ("Nasıl çoğalsın / büyüsün?")
+- **Bölün** (2 küçük parçaya ayrılır)
+- **Büyü** (boyut, alan ve hasar artar)
+
+*(Eski genel `Sekince / Çek / Patla` kartları **Seçenek A** gereği kaldırıldı; bu etkiler ilgili elementlerin doğal özelliğidir.)*
 
 ## 3. Platform Gereksinimleri
 - Tek Godot 4.8-stable projesi, **yatay ekran** (`sensor_landscape`).
-- **Android:**
-  - Sol alt sanal joystick (çoklu dokunmatik)
-  - Büyük, rahat dokunulabilir butonlar
-  - Çentik/kamera deliği uyumu (`DisplayServer.get_display_safe_area()`)
-  - Donanım geri tuşu (`NOTIFICATION_WM_GO_BACK_REQUEST`) ve arka plana geçince otomatik duraklatma (`NOTIFICATION_APPLICATION_PAUSED`)
-- **PC (Windows):**
-  - `WASD` / ok tuşları ile hareket
-  - Fare ile menüler
-  - `ESC` ile duraklatma
-  - Pencere ve tam ekran geçişi (`F11` ve duraklatma menüsü butonu)
-  - Sanal joystick **görünmez**
+- **Android:** sanal joystick (sol alt), büyük butonlar, çentik güvenli alanı (`DisplayServer.get_display_safe_area()`), geri tuşu ve arka plana geçince duraklatma.
+- **PC (Windows):** `WASD`/ok tuşları, fare ile menüler, `ESC` duraklatma, `F11`/menü tam ekran. Joystick **görünmez**.
 
 ## 4. Dağıtım (GitHub Actions & Obtainium)
-- Her `v*` sürüm etiketinde GitHub Actions:
-  - **İmzalı Android APK** (`buyu-survivors.apk`)
-  - **Windows zip paketi** (`buyu-survivors-windows.zip`)
-  üretip GitHub **Releases** sayfasına yükler.
-- Obtainium uyumluluğu:
-  - Sabit paket adı: `com.cobaneren.buyusurvivors`
-  - Tek ve değişmeyen release imza anahtarı (GitHub Secrets'ta)
-  - Etiketten otomatik artan `versionCode` (`vX.Y.Z` → `X*10000 + Y*100 + Z`)
+- Her `v*` sürüm etiketinde imzalı `buyu-survivors.apk` ve `buyu-survivors-windows.zip` üretilip GitHub Releases'a yüklenir.
+- Sabit paket adı: `com.cobaneren.buyusurvivors` | Artan `versionCode`: `X*10000 + Y*100 + Z`.
 
 ## 5. Yapım Sırası
-1. **Adım 1 (Mevcut):** Yürüyen büyücü, tek düşman tipi, su damlası, can, duraklatma, yeniden başlatma, Android/PC kontrolleri, object pooling, GitHub Actions (APK + Windows zip). Grafik için basit şekiller.
-2. **Adım 2:** Deneyim taşı (XP pool), seviye sistemi ve 3 parçadan 1 seçme ekranı.
-3. **Adım 3:** Büyü Çekirdek + Tetikleyici + Dönüştürücü altyapısı ve **6 tetikleme zincir sınırı**.
-4. **Adım 4:** Temel 4 element (Ateş, Su, Toprak, Rüzgâr) ve aynı element evrimleri.
-5. **Adım 5:** Element karışımları (Buz, Elektrik, Lav, Kaynar Girdap, Kum, Sarmaşık).
+1. **Adım 1 (Tamam — v0.1.0):** Yürüyen büyücü, tek düşman tipi, su damlası, can, duraklatma, yeniden başlatma, Android/PC kontrolleri, CI/CD.
+2. **Adım 2 (Tamam — v0.2.0):** Havuzlu XP taşları, seviye sistemi, HUD XP barı, 3 kartlı seçim ekranı.
+3. **Adım 3 (Tamam — v0.3.0):** `SpellRecipe`, havuzlu `SpellPulse`, 6 tetikleme zincir sınırı.
+4. **Adım 4 (Mevcut — v0.4.0):** Başlangıç element seçimi, `ElementRegistry` (genişletilebilir veri tablosu), 4 temel element + aynı element evrimleri, genel kartların sadeleştirilmesi (**Seçenek A**), kartlarda açık tarif önizlemesi ve **Yenile / Pas Geç**.
+5. **Adım 5:** 6 element karışımı (**Buz, Elektrik, Lav, Kaynar Girdap, Kum, Sarmaşık**) ve isteğe bağlı üst kademe hibritler (`Elektrik + Ateş` vb.).
 6. **Adım 6:** Düşman çeşitleri, dalga/zorluk ölçekleme, ses efektleri ve görsel cilalama.
 7. **Adım 7:** Performans profilleme (60 FPS stres testi) ve Android/Windows son dengeleme.

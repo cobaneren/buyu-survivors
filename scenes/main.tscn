@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_controller.gd" id="1_gc"]
 [ext_resource type="Script" path="res://scripts/world/arena_background.gd" id="2_bg"]
@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://scripts/systems/level_system.gd" id="13_lvl_sys"]
 [ext_resource type="PackedScene" path="res://scenes/ui/level_up_screen.tscn" id="14_lvl_ui"]
 [ext_resource type="PackedScene" path="res://scenes/spell_pulse.tscn" id="15_pulse"]
+[ext_resource type="PackedScene" path="res://scenes/ui/element_select_screen.tscn" id="16_elsel"]
 
 [node name="Main" type="Node2D"]
 
@@ -64,6 +65,8 @@ script = ExtResource("13_lvl_sys")
 
 [node name="LevelUpScreen" parent="UI" instance=ExtResource("14_lvl_ui")]
 
+[node name="ElementSelectScreen" parent="UI" instance=ExtResource("16_elsel")]
+
 [node name="GameOverScreen" parent="UI" instance=ExtResource("11_go")]
 
 [node name="GameController" type="Node" parent="."]
@@ -79,4 +82,5 @@ hud_path = NodePath("../UI/HUD")
 joystick_path = NodePath("../UI/VirtualJoystick")
 pause_menu_path = NodePath("../UI/PauseMenu")
 level_up_screen_path = NodePath("../UI/LevelUpScreen")
+element_select_screen_path = NodePath("../UI/ElementSelectScreen")
 game_over_screen_path = NodePath("../UI/GameOverScreen")

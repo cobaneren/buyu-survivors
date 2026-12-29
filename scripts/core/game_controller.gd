@@ -1,10 +1,10 @@
 class_name GameController
 extends Node
 
-## Oyunun ana durum yöneticisi (PLAYING / PAUSED / GAME_OVER).
+## Oyunun ana durum yöneticisi (SELECT_ELEMENT / PLAYING / PAUSED / LEVEL_UP / GAME_OVER).
 ## Android geri tuşu, arka plana geçince duraklatma, ESC ve F11 burada yönetilir.
 
-enum State { PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
+enum State { SELECT_ELEMENT, PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 
 @export var player_path: NodePath
 @export var enemy_pool_path: NodePath
@@ -17,9 +17,10 @@ enum State { PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 @export var joystick_path: NodePath
 @export var pause_menu_path: NodePath
 @export var level_up_screen_path: NodePath
+@export var element_select_screen_path: NodePath
 @export var game_over_screen_path: NodePath
 
-var state: State = State.PLAYING
+var state: State = State.SELECT_ELEMENT
 var elapsed_time: float = 0.0
 var kill_count: int = 0
 
@@ -35,7 +36,9 @@ var _hud: HUD
 var _joystick: TouchJoystick
 var _pause_menu: PauseMenu
 var _level_up_screen: LevelUpScreen
+var _element_select_screen: ElementSelectScreen
 var _game_over_screen: GameOverScreen
+var _current_level_up_number: int = 1
 
 
 func _ready() -> void:
@@ -52,6 +55,7 @@ func _ready() -> void:
 	_joystick = get_node(joystick_path) as TouchJoystick
 	_pause_menu = get_node(pause_menu_path) as PauseMenu
 	_level_up_screen = get_node(level_up_screen_path) as LevelUpScreen
+	_element_select_screen = get_node(element_select_screen_path) as ElementSelectScreen
 	_game_over_screen = get_node(game_over_screen_path) as GameOverScreen
 
 	_player.setup(_enemy_pool, _projectile_pool, _spell_pulse_pool, _spell_recipe, _joystick)
@@ -67,6 +71,9 @@ func _ready() -> void:
 	_pause_menu.restart_pressed.connect(restart_game)
 	_pause_menu.fullscreen_pressed.connect(PlatformHelper.toggle_fullscreen)
 	_level_up_screen.option_selected.connect(_on_upgrade_selected)
+	_level_up_screen.reroll_pressed.connect(_on_reroll_pressed)
+	_level_up_screen.skip_pressed.connect(_on_skip_pressed)
+	_element_select_screen.element_selected.connect(_on_starting_element_selected)
 	_game_over_screen.restart_pressed.connect(restart_game)
 
 	restart_game()
@@ -125,17 +132,17 @@ func resume_game() -> void:
 
 
 func restart_game() -> void:
-	state = State.PLAYING
+	state = State.SELECT_ELEMENT
 	elapsed_time = 0.0
 	kill_count = 0
-	get_tree().paused = false
+	get_tree().paused = true
 
 	_enemy_pool.release_all()
 	_projectile_pool.release_all()
 	_spell_pulse_pool.release_all()
 	_xp_gem_pool.release_all()
 	_enemy_spawner.reset_spawner()
-	_spell_recipe.reset()
+	_spell_recipe.reset("water")
 	_player.reset_player()
 	_level_system.reset()
 	if _joystick != null:
@@ -147,6 +154,15 @@ func restart_game() -> void:
 	_hud.update_health(_player.current_hp, _player.max_hp)
 	_hud.update_spell_summary(_spell_recipe.get_summary_text())
 	_hud.update_stats(elapsed_time, kill_count)
+	_element_select_screen.open_screen()
+
+
+func _on_starting_element_selected(element_id: String) -> void:
+	_spell_recipe.reset(element_id)
+	_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	_player.queue_redraw()
+	state = State.PLAYING
+	get_tree().paused = false
 
 
 func _on_player_health_changed(current: int, maximum: int) -> void:
@@ -160,6 +176,7 @@ func _on_player_died() -> void:
 		_joystick.reset_stick()
 	_pause_menu.close_menu()
 	_level_up_screen.close_screen()
+	_element_select_screen.close_screen()
 	_game_over_screen.open_screen(elapsed_time, kill_count)
 
 
@@ -185,16 +202,45 @@ func _on_xp_changed(current_xp: int, xp_needed: int, level: int) -> void:
 
 func _on_level_up(new_level: int) -> void:
 	state = State.LEVEL_UP
+	_current_level_up_number = new_level
 	get_tree().paused = true
 	if _joystick != null:
 		_joystick.reset_stick()
 	_pause_menu.close_menu()
-	_level_up_screen.open_screen(new_level, UpgradeCatalog.pick_random_options(3, _spell_recipe))
+	_level_up_screen.open_screen(
+		new_level,
+		UpgradeCatalog.pick_random_options(3, _spell_recipe),
+		_spell_recipe.rerolls
+	)
+
+
+func _on_reroll_pressed() -> void:
+	if state != State.LEVEL_UP:
+		return
+	if not _spell_recipe.consume_reroll():
+		return
+	_level_up_screen.open_screen(
+		_current_level_up_number,
+		UpgradeCatalog.pick_random_options(3, _spell_recipe),
+		_spell_recipe.rerolls
+	)
+
+
+func _on_skip_pressed() -> void:
+	if state != State.LEVEL_UP:
+		return
+	_spell_recipe.add_reroll(1)
+	_player.heal(15)
+	_level_up_screen.close_screen()
+	_finish_level_up()
 
 
 func _on_upgrade_selected(option: Dictionary) -> void:
 	var id: String = str(option.get("id", ""))
-	if id.begins_with("trig_"):
+	if id == "evolve_current":
+		_spell_recipe.evolve_current()
+		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	elif id.begins_with("trig_"):
 		_spell_recipe.add_trigger(id.trim_prefix("trig_"))
 		_hud.update_spell_summary(_spell_recipe.get_summary_text())
 	elif id.begins_with("mod_"):
@@ -203,6 +249,10 @@ func _on_upgrade_selected(option: Dictionary) -> void:
 	else:
 		_player.apply_upgrade(id)
 
+	_finish_level_up()
+
+
+func _finish_level_up() -> void:
 	if _level_system.has_pending_level_up():
 		_level_system.consume_pending_level_up()
 	else:

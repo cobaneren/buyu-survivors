@@ -1,9 +1,9 @@
 class_name UpgradeCatalog
 extends RefCounted
 
-## Seviye atlayınca sunulacak 3 parçadan 1 seçimi için yükseltme kataloğu.
-## Adım 3: Tetikleyiciler (çarpınca, sekince, ölünce, süre dolunca) ve
-## Dönüştürücüler (bölün, büyü, çek, patla) eklendi.
+## Seviye atlayınca sunulacak 3 parçadan 1 seçimi için yükseltme kataloğu (Seçenek A).
+## - Wiki bağımlılığına son: Evrim kartlarında bir sonraki form ve etkisi açıkça yazar.
+## - Sekme / Çekme / Patlama genel kart değil, ilgili elementlerin doğal özelliğidir.
 
 static func get_all_options(recipe: SpellRecipe = null) -> Array[Dictionary]:
 	var options: Array[Dictionary] = [
@@ -16,8 +16,8 @@ static func get_all_options(recipe: SpellRecipe = null) -> Array[Dictionary]:
 		},
 		{
 			"id": "damage",
-			"title": "Keskin Damla",
-			"desc": "Hasar +6 artar",
+			"title": "Güçlü Öz",
+			"desc": "Temel hasar\n+6 artar",
 			"tag": "İstatistik",
 			"color": Color(0.95, 0.44, 0.34)
 		},
@@ -37,64 +37,54 @@ static func get_all_options(recipe: SpellRecipe = null) -> Array[Dictionary]:
 		}
 	]
 
-	# Henüz seçilmemiş Tetikleyiciler
-	if recipe == null or not recipe.has_trigger("on_bounce"):
+	# Mevcut elementin bir sonraki evrimi varsa açık tarif önizlemesiyle ekle
+	if recipe != null and ElementRegistry.has_next_evolution(recipe.element_id, recipe.element_tier):
+		var el_data: Dictionary = recipe.get_element_data()
+		var cur_name: String = recipe.get_spell_name()
+		var next_tier: int = recipe.element_tier + 1
+		var next_name: String = ElementRegistry.get_spell_name(recipe.element_id, next_tier)
 		options.append({
-			"id": "trig_on_bounce",
-			"title": "Sekince",
-			"desc": "Düşmana çarpınca\nyakındaki düşmana seker",
-			"tag": "Tetikleyici",
-			"color": Color(0.98, 0.82, 0.28)
+			"id": "evolve_current",
+			"title": "%s → %s" % [cur_name, next_name],
+			"desc": "Evrim Lv %d\n%s" % [next_tier, str(el_data.get("trait", ""))],
+			"tag": "Evrim (%s)" % str(el_data.get("label", "")),
+			"color": el_data.get("color", Color(0.98, 0.82, 0.28)) as Color
 		})
+
+	# Genel Tetikleyiciler ("Ne zaman çalışsın?")
 	if recipe == null or not recipe.has_trigger("on_kill"):
 		options.append({
 			"id": "trig_on_kill",
 			"title": "Düşman Ölünce",
-			"desc": "Düşman ölünce yeni\nbir damla ateşlenir",
+			"desc": "Düşman ölünce yeni\nbir mermi ateşlenir",
 			"tag": "Tetikleyici",
-			"color": Color(0.98, 0.62, 0.24)
+			"color": Color(0.98, 0.66, 0.28)
 		})
 	if recipe == null or not recipe.has_trigger("on_expire"):
 		options.append({
 			"id": "trig_on_expire",
 			"title": "Süre Dolunca",
-			"desc": "Damla sönünce etkileri\ntetikler",
+			"desc": "Mermi sönünce alan ve\nşekil etkisini tetikler",
 			"tag": "Tetikleyici",
 			"color": Color(0.86, 0.72, 0.38)
 		})
 
-	# Henüz seçilmemiş Dönüştürücüler
+	# Genel Şekil Dönüştürücüler ("Nasıl çoğalsın / büyüsün?")
 	if recipe == null or not recipe.has_modifier("split"):
 		options.append({
 			"id": "mod_split",
 			"title": "Bölün",
-			"desc": "Tetiklenince 2 küçük\ndamlaya bölünür",
-			"tag": "Dönüştürücü",
+			"desc": "Tetiklenince 2 küçük\nparçaya ayrılır",
+			"tag": "Şekil",
 			"color": Color(0.32, 0.86, 0.96)
 		})
 	if recipe == null or not recipe.has_modifier("grow"):
 		options.append({
 			"id": "mod_grow",
 			"title": "Büyü",
-			"desc": "Büyü boyutu ve alanı\nbüyür, hasar +%35",
-			"tag": "Dönüştürücü",
+			"desc": "Boyut/alan büyür,\nhasar +%30 artar",
+			"tag": "Şekil",
 			"color": Color(0.45, 0.90, 0.45)
-		})
-	if recipe == null or not recipe.has_modifier("pull"):
-		options.append({
-			"id": "mod_pull",
-			"title": "Çek",
-			"desc": "Tetiklenince düşmanları\nmerkeze çeker",
-			"tag": "Dönüştürücü",
-			"color": Color(0.68, 0.45, 1.0)
-		})
-	if recipe == null or not recipe.has_modifier("explode"):
-		options.append({
-			"id": "mod_explode",
-			"title": "Patla",
-			"desc": "Tetiklenince alan\nhasarı verir",
-			"tag": "Dönüştürücü",
-			"color": Color(1.0, 0.45, 0.25)
 		})
 
 	return options
