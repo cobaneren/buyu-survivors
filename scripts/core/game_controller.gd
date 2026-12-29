@@ -9,6 +9,7 @@ enum State { PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 @export var player_path: NodePath
 @export var enemy_pool_path: NodePath
 @export var projectile_pool_path: NodePath
+@export var spell_pulse_pool_path: NodePath
 @export var xp_gem_pool_path: NodePath
 @export var enemy_spawner_path: NodePath
 @export var level_system_path: NodePath
@@ -25,9 +26,11 @@ var kill_count: int = 0
 var _player: Player
 var _enemy_pool: NodePool
 var _projectile_pool: NodePool
+var _spell_pulse_pool: NodePool
 var _xp_gem_pool: NodePool
 var _enemy_spawner: EnemySpawner
 var _level_system: LevelSystem
+var _spell_recipe: SpellRecipe = SpellRecipe.new()
 var _hud: HUD
 var _joystick: TouchJoystick
 var _pause_menu: PauseMenu
@@ -41,6 +44,7 @@ func _ready() -> void:
 	_player = get_node(player_path) as Player
 	_enemy_pool = get_node(enemy_pool_path) as NodePool
 	_projectile_pool = get_node(projectile_pool_path) as NodePool
+	_spell_pulse_pool = get_node(spell_pulse_pool_path) as NodePool
 	_xp_gem_pool = get_node(xp_gem_pool_path) as NodePool
 	_enemy_spawner = get_node(enemy_spawner_path) as EnemySpawner
 	_level_system = get_node(level_system_path) as LevelSystem
@@ -50,7 +54,7 @@ func _ready() -> void:
 	_level_up_screen = get_node(level_up_screen_path) as LevelUpScreen
 	_game_over_screen = get_node(game_over_screen_path) as GameOverScreen
 
-	_player.setup(_enemy_pool, _projectile_pool, _joystick)
+	_player.setup(_enemy_pool, _projectile_pool, _spell_pulse_pool, _spell_recipe, _joystick)
 	_player.health_changed.connect(_on_player_health_changed)
 	_player.died.connect(_on_player_died)
 
@@ -128,8 +132,10 @@ func restart_game() -> void:
 
 	_enemy_pool.release_all()
 	_projectile_pool.release_all()
+	_spell_pulse_pool.release_all()
 	_xp_gem_pool.release_all()
 	_enemy_spawner.reset_spawner()
+	_spell_recipe.reset()
 	_player.reset_player()
 	_level_system.reset()
 	if _joystick != null:
@@ -139,6 +145,7 @@ func restart_game() -> void:
 	_level_up_screen.close_screen()
 	_game_over_screen.close_screen()
 	_hud.update_health(_player.current_hp, _player.max_hp)
+	_hud.update_spell_summary(_spell_recipe.get_summary_text())
 	_hud.update_stats(elapsed_time, kill_count)
 
 
@@ -182,11 +189,20 @@ func _on_level_up(new_level: int) -> void:
 	if _joystick != null:
 		_joystick.reset_stick()
 	_pause_menu.close_menu()
-	_level_up_screen.open_screen(new_level, UpgradeCatalog.pick_random_options(3))
+	_level_up_screen.open_screen(new_level, UpgradeCatalog.pick_random_options(3, _spell_recipe))
 
 
 func _on_upgrade_selected(option: Dictionary) -> void:
-	_player.apply_upgrade(str(option.get("id", "")))
+	var id: String = str(option.get("id", ""))
+	if id.begins_with("trig_"):
+		_spell_recipe.add_trigger(id.trim_prefix("trig_"))
+		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	elif id.begins_with("mod_"):
+		_spell_recipe.add_modifier(id.trim_prefix("mod_"))
+		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	else:
+		_player.apply_upgrade(id)
+
 	if _level_system.has_pending_level_up():
 		_level_system.consume_pending_level_up()
 	else:

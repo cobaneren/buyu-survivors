@@ -25,6 +25,8 @@ var _base_water_drop_damage: int = 12
 
 var _enemy_pool: NodePool
 var _projectile_pool: NodePool
+var _pulse_pool: NodePool
+var _recipe: SpellRecipe
 var _joystick: TouchJoystick
 var _cast_timer: float = 0.0
 var _invuln_timer: float = 0.0
@@ -40,9 +42,11 @@ func _ready() -> void:
 	_base_water_drop_damage = water_drop_damage
 
 
-func setup(enemy_pool: NodePool, projectile_pool: NodePool, joystick: TouchJoystick) -> void:
+func setup(enemy_pool: NodePool, projectile_pool: NodePool, pulse_pool: NodePool, recipe: SpellRecipe, joystick: TouchJoystick) -> void:
 	_enemy_pool = enemy_pool
 	_projectile_pool = projectile_pool
+	_pulse_pool = pulse_pool
+	_recipe = recipe
 	_joystick = joystick
 
 
@@ -149,7 +153,7 @@ func _try_cast_water_drop() -> bool:
 	if dir.length_squared() < 0.001:
 		dir = _facing
 	_facing = dir
-	drop.launch(_projectile_pool, global_position + dir * 20.0, dir, water_drop_damage)
+	drop.launch(_projectile_pool, global_position + dir * 20.0, dir, water_drop_damage, _recipe, _enemy_pool, _pulse_pool, 0)
 	queue_redraw()
 	return true
 

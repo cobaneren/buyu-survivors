@@ -12,6 +12,7 @@ signal pause_pressed
 @onready var _xp_label: Label = $SafeArea/TopBar/HealthBox/XpLabel
 @onready var _timer_label: Label = $SafeArea/TopBar/StatsBox/TimerLabel
 @onready var _kills_label: Label = $SafeArea/TopBar/StatsBox/KillsLabel
+@onready var _spell_label: Label = $SafeArea/TopBar/StatsBox/SpellLabel
 @onready var _pause_button: Button = $SafeArea/TopBar/PauseButton
 
 
@@ -31,6 +32,10 @@ func update_xp(current: int, needed: int, level: int) -> void:
 	_xp_bar.max_value = maxi(1, needed)
 	_xp_bar.value = current
 	_xp_label.text = "Seviye %d  (%d / %d XP)" % [level, current, needed]
+
+
+func update_spell_summary(summary_text: String) -> void:
+	_spell_label.text = summary_text
 
 
 func update_stats(elapsed_seconds: float, kills: int) -> void:
