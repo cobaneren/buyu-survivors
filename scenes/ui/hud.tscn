@@ -29,21 +29,21 @@ theme_override_constants/margin_bottom = 18
 layout_mode = 2
 size_flags_vertical = 0
 mouse_filter = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 20
 
 [node name="HealthBox" type="VBoxContainer" parent="SafeArea/TopBar"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(230, 0)
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 4
 
 [node name="HealthLabel" type="Label" parent="SafeArea/TopBar/HealthBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 text = "Can: 100 / 100"
 
 [node name="HealthBar" type="ProgressBar" parent="SafeArea/TopBar/HealthBox"]
-custom_minimum_size = Vector2(240, 22)
+custom_minimum_size = Vector2(230, 20)
 layout_mode = 2
 mouse_filter = 2
 value = 100.0
@@ -55,7 +55,7 @@ theme_override_font_sizes/font_size = 15
 text = "Seviye 1  (0 / 45 XP)"
 
 [node name="XpBar" type="ProgressBar" parent="SafeArea/TopBar/HealthBox"]
-custom_minimum_size = Vector2(240, 12)
+custom_minimum_size = Vector2(230, 12)
 layout_mode = 2
 mouse_filter = 2
 max_value = 45.0
@@ -65,27 +65,77 @@ show_percentage = false
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 4
 
-[node name="TimerLabel" type="Label" parent="SafeArea/TopBar/StatsBox"]
+[node name="TimerKillsRow" type="HBoxContainer" parent="SafeArea/TopBar/StatsBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="TimerLabel" type="Label" parent="SafeArea/TopBar/StatsBox/TimerKillsRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "00:00"
-horizontal_alignment = 1
 
-[node name="KillsLabel" type="Label" parent="SafeArea/TopBar/StatsBox"]
+[node name="KillsLabel" type="Label" parent="SafeArea/TopBar/StatsBox/TimerKillsRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Düşman: 0"
-horizontal_alignment = 1
 
-[node name="SpellLabel" type="Label" parent="SafeArea/TopBar/StatsBox"]
+[node name="SlotsRow" type="HBoxContainer" parent="SafeArea/TopBar/StatsBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.88, 1, 0.92)
-theme_override_font_sizes/font_size = 14
-text = "Su Damlası  |  Tetik: Çarpınca  |  Dön: -"
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Slot1" type="PanelContainer" parent="SafeArea/TopBar/StatsBox/SlotsRow"]
+custom_minimum_size = Vector2(128, 36)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="SafeArea/TopBar/StatsBox/SlotsRow/Slot1"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Boş Yuva"
 horizontal_alignment = 1
-autowrap_mode = 2
+vertical_alignment = 1
+
+[node name="Slot2" type="PanelContainer" parent="SafeArea/TopBar/StatsBox/SlotsRow"]
+custom_minimum_size = Vector2(128, 36)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="SafeArea/TopBar/StatsBox/SlotsRow/Slot2"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Boş Yuva"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Slot3" type="PanelContainer" parent="SafeArea/TopBar/StatsBox/SlotsRow"]
+custom_minimum_size = Vector2(128, 36)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="SafeArea/TopBar/StatsBox/SlotsRow/Slot3"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Boş Yuva"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Slot4" type="PanelContainer" parent="SafeArea/TopBar/StatsBox/SlotsRow"]
+custom_minimum_size = Vector2(128, 36)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="SafeArea/TopBar/StatsBox/SlotsRow/Slot4"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Boş Yuva"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="PauseButton" type="Button" parent="SafeArea/TopBar"]
 custom_minimum_size = Vector2(72, 64)

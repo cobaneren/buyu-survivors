@@ -2,9 +2,8 @@ class_name WaterDrop
 extends Area2D
 
 ## Ana büyü mermisi (havuzlu).
-## 4 temel element + 6 karışım elementinin (Buz, Elektrik, Lav, Kaynar Girdap, Kum, Sarmaşık)
-## şeklini, rengini ve doğal etkilerini ElementRegistry verisine göre uygular.
-## En fazla SpellRecipe.MAX_CHAIN_TRIGGERS (6) kez tetiklenir.
+## Her büyü slotu kendi element_id ve tier değeriyle bağımsız olarak ateşlenir.
+## En fazla SpellLoadout.MAX_CHAIN_TRIGGERS (6) kez tetiklenir.
 
 @export var speed: float = 520.0
 @export var damage: int = 12
@@ -14,7 +13,7 @@ var _pool: NodePool
 var _enemy_pool: NodePool
 var _pulse_pool: NodePool
 var _hazard_pool: NodePool
-var _recipe: SpellRecipe
+var _loadout: SpellLoadout
 var _direction: Vector2 = Vector2.RIGHT
 var _life_timer: float = 0.0
 var _active: bool = false
@@ -40,27 +39,29 @@ func launch(
 	pool: NodePool,
 	start_pos: Vector2,
 	direction: Vector2,
-	custom_damage: int = -1,
-	recipe: SpellRecipe = null,
-	enemy_pool: NodePool = null,
-	pulse_pool: NodePool = null,
+	element_id: String,
+	element_tier: int,
+	custom_damage: int,
+	loadout: SpellLoadout,
+	enemy_pool: NodePool,
+	pulse_pool: NodePool,
+	hazard_pool: NodePool,
 	chain_depth: int = 0,
-	ignore_enemy: Enemy = null,
-	hazard_pool: NodePool = null
+	ignore_enemy: Enemy = null
 ) -> void:
 	_pool = pool
 	_enemy_pool = enemy_pool
 	_pulse_pool = pulse_pool
 	_hazard_pool = hazard_pool
-	_recipe = recipe
+	_loadout = loadout
 	_direction = direction.normalized()
 	_chain_depth = chain_depth
 	_hit_enemies.clear()
 	if ignore_enemy != null:
 		_hit_enemies.append(ignore_enemy)
 
-	_element_id = _recipe.element_id if _recipe != null else "water"
-	_element_tier = _recipe.element_tier if _recipe != null else 1
+	_element_id = element_id
+	_element_tier = element_tier
 	var el_data: Dictionary = ElementRegistry.get_element(_element_id)
 	var tier_data: Dictionary = ElementRegistry.get_tier_data(_element_id, _element_tier)
 
@@ -75,16 +76,16 @@ func launch(
 
 	_electric_jumps_left = 0
 	if _element_effect == "electric":
-		_electric_jumps_left = mini(SpellRecipe.MAX_CHAIN_TRIGGERS - _chain_depth, 2 + _element_tier)
+		_electric_jumps_left = mini(SpellLoadout.MAX_CHAIN_TRIGGERS - _chain_depth, 2 + _element_tier)
 
 	var base_dmg: int = custom_damage if custom_damage > 0 else damage
 	var dmg_mult: float = float(tier_data.get("damage_mult", 1.0))
 	var size_scale: float = float(tier_data.get("scale", 1.0))
 
-	if _recipe != null and _recipe.has_modifier("grow"):
-		size_scale *= 1.40
-		dmg_mult *= 1.30
-		_aoe_radius *= 1.25
+	if _loadout != null and _loadout.has_modifier("grow"):
+		size_scale *= 1.35
+		dmg_mult *= 1.25
+		_aoe_radius *= 1.22
 
 	damage = maxi(4, int(round(float(base_dmg) * dmg_mult)))
 	scale = Vector2.ONE * size_scale
@@ -125,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	global_position += _direction * speed * delta
 	_life_timer -= delta
 	if _life_timer <= 0.0:
-		if _recipe != null and _recipe.has_trigger("on_expire") and _can_chain():
+		if _loadout != null and _loadout.has_trigger("on_expire") and _can_chain():
 			_apply_element_aoe(global_position, null)
 			_try_spawn_hazard(global_position)
 			_trigger_shape_modifiers(global_position, null, _chain_depth + 1)
@@ -146,7 +147,7 @@ func _on_area_entered(area: Area2D) -> void:
 
 	var hit_pos: Vector2 = enemy.global_position
 
-	# --- Buz: dondurur, donan düşman kırılır ---
+	# Buz: dondurur, donan düşman kırılır
 	if _element_effect == "ice":
 		if was_frozen:
 			enemy.clear_freeze()
@@ -163,20 +164,19 @@ func _on_area_entered(area: Area2D) -> void:
 
 	var killed_enemy: bool = was_alive and not enemy.is_alive()
 
-	# --- Kalıcı alanlar: Lav, Kaynar Girdap, Kum, Sarmaşık ---
+	# Kalıcı alanlar: Lav, Kaynar Girdap, Kum, Sarmaşık
 	if _element_effect in ["lava", "vortex", "sand", "vine"]:
 		_try_spawn_hazard(hit_pos)
 	elif _aoe_radius > 0.0:
 		_apply_element_aoe(hit_pos, enemy)
 
-	# --- Genel Tetikleyiciler (Seçenek A) ---
-	if _recipe != null and _recipe.has_trigger("on_hit") and _can_chain():
+	if _loadout != null and _loadout.has_trigger("on_hit") and _can_chain():
 		_trigger_shape_modifiers(hit_pos, enemy, _chain_depth + 1)
 
-	if killed_enemy and _recipe != null and _recipe.has_trigger("on_kill") and _can_chain():
+	if killed_enemy and _loadout != null and _loadout.has_trigger("on_kill") and _can_chain():
 		_trigger_on_kill_burst(hit_pos, enemy, _chain_depth + 1)
 
-	# --- Elektrik: doğal düşmanlar arası sıçrama (max 6 zincir) ---
+	# Elektrik: düşmanlar arası doğal sıçrama (max 6 zincir)
 	if _element_effect == "electric" and _electric_jumps_left > 0 and _can_chain():
 		var next_target: Enemy = _find_next_enemy(hit_pos, enemy)
 		if next_target != null:
@@ -196,7 +196,7 @@ func _on_area_entered(area: Area2D) -> void:
 
 
 func _can_chain() -> bool:
-	return _chain_depth < SpellRecipe.MAX_CHAIN_TRIGGERS
+	return _chain_depth < SpellLoadout.MAX_CHAIN_TRIGGERS
 
 
 func _apply_ice_shatter(origin: Vector2, ignore_enemy: Enemy) -> void:
@@ -249,14 +249,14 @@ func _apply_element_aoe(origin: Vector2, ignore_enemy: Enemy) -> void:
 
 
 func _trigger_shape_modifiers(origin: Vector2, ignore_enemy: Enemy, next_depth: int) -> void:
-	if _recipe == null or next_depth > SpellRecipe.MAX_CHAIN_TRIGGERS:
+	if _loadout == null or next_depth > SpellLoadout.MAX_CHAIN_TRIGGERS:
 		return
-	if _recipe.has_modifier("split"):
+	if _loadout.has_modifier("split"):
 		_spawn_split_projectiles(origin, ignore_enemy, next_depth)
 
 
 func _spawn_split_projectiles(origin: Vector2, ignore_enemy: Enemy, next_depth: int) -> void:
-	if _pool == null or next_depth > SpellRecipe.MAX_CHAIN_TRIGGERS:
+	if _pool == null or next_depth > SpellLoadout.MAX_CHAIN_TRIGGERS:
 		return
 	var angles: Array[float] = [-0.40, 0.40]
 	var child_dmg: int = maxi(4, int(round(float(damage) * 0.62)))
@@ -265,17 +265,17 @@ func _spawn_split_projectiles(origin: Vector2, ignore_enemy: Enemy, next_depth: 
 		if child == null:
 			continue
 		var dir: Vector2 = _direction.rotated(offset)
-		child.launch(_pool, origin + dir * 16.0, dir, child_dmg, _recipe, _enemy_pool, _pulse_pool, next_depth, ignore_enemy, _hazard_pool)
+		child.launch(_pool, origin + dir * 16.0, dir, _element_id, _element_tier, child_dmg, _loadout, _enemy_pool, _pulse_pool, _hazard_pool, next_depth, ignore_enemy)
 
 
 func _trigger_on_kill_burst(origin: Vector2, killed: Enemy, next_depth: int) -> void:
-	if _pool == null or next_depth > SpellRecipe.MAX_CHAIN_TRIGGERS:
+	if _pool == null or next_depth > SpellLoadout.MAX_CHAIN_TRIGGERS:
 		return
 	var target: Enemy = _find_next_enemy(origin, killed)
 	var dir: Vector2 = (target.global_position - origin).normalized() if target != null else _direction
 	var child: WaterDrop = _pool.acquire() as WaterDrop
 	if child != null:
-		child.launch(_pool, origin + dir * 14.0, dir, maxi(5, int(round(float(damage) * 0.78))), _recipe, _enemy_pool, _pulse_pool, next_depth, killed, _hazard_pool)
+		child.launch(_pool, origin + dir * 14.0, dir, _element_id, _element_tier, maxi(5, int(round(float(damage) * 0.78))), _loadout, _enemy_pool, _pulse_pool, _hazard_pool, next_depth, killed)
 
 
 func _find_next_enemy(origin: Vector2, exclude: Enemy) -> Enemy:

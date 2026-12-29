@@ -2,7 +2,7 @@ class_name GameController
 extends Node
 
 ## Oyunun ana durum yöneticisi (SELECT_ELEMENT / PLAYING / PAUSED / LEVEL_UP / GAME_OVER).
-## Android geri tuşu, arka plana geçince duraklatma, ESC ve F11 burada yönetilir.
+## Saf 4 Büyü Slotu (aksesuar yok) + Lv 2+ Karışım (1 yuva boşalır).
 
 enum State { SELECT_ELEMENT, PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 
@@ -33,7 +33,7 @@ var _hazard_zone_pool: NodePool
 var _xp_gem_pool: NodePool
 var _enemy_spawner: EnemySpawner
 var _level_system: LevelSystem
-var _spell_recipe: SpellRecipe = SpellRecipe.new()
+var _loadout: SpellLoadout = SpellLoadout.new()
 var _hud: HUD
 var _joystick: TouchJoystick
 var _pause_menu: PauseMenu
@@ -61,7 +61,7 @@ func _ready() -> void:
 	_element_select_screen = get_node(element_select_screen_path) as ElementSelectScreen
 	_game_over_screen = get_node(game_over_screen_path) as GameOverScreen
 
-	_player.setup(_enemy_pool, _projectile_pool, _spell_pulse_pool, _hazard_zone_pool, _spell_recipe, _joystick)
+	_player.setup(_enemy_pool, _projectile_pool, _spell_pulse_pool, _hazard_zone_pool, _loadout, _joystick)
 	_player.health_changed.connect(_on_player_health_changed)
 	_player.died.connect(_on_player_died)
 
@@ -146,7 +146,7 @@ func restart_game() -> void:
 	_hazard_zone_pool.release_all()
 	_xp_gem_pool.release_all()
 	_enemy_spawner.reset_spawner()
-	_spell_recipe.reset("water")
+	_loadout.reset("water")
 	_player.reset_player()
 	_level_system.reset()
 	if _joystick != null:
@@ -156,14 +156,14 @@ func restart_game() -> void:
 	_level_up_screen.close_screen()
 	_game_over_screen.close_screen()
 	_hud.update_health(_player.current_hp, _player.max_hp)
-	_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	_hud.update_slots(_loadout)
 	_hud.update_stats(elapsed_time, kill_count)
 	_element_select_screen.open_screen()
 
 
 func _on_starting_element_selected(element_id: String) -> void:
-	_spell_recipe.reset(element_id)
-	_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	_loadout.reset(element_id)
+	_hud.update_slots(_loadout)
 	_player.queue_redraw()
 	state = State.PLAYING
 	get_tree().paused = false
@@ -213,27 +213,27 @@ func _on_level_up(new_level: int) -> void:
 	_pause_menu.close_menu()
 	_level_up_screen.open_screen(
 		new_level,
-		UpgradeCatalog.pick_random_options(3, _spell_recipe),
-		_spell_recipe.rerolls
+		UpgradeCatalog.pick_random_options(3, _loadout),
+		_loadout.rerolls
 	)
 
 
 func _on_reroll_pressed() -> void:
 	if state != State.LEVEL_UP:
 		return
-	if not _spell_recipe.consume_reroll():
+	if not _loadout.consume_reroll():
 		return
 	_level_up_screen.open_screen(
 		_current_level_up_number,
-		UpgradeCatalog.pick_random_options(3, _spell_recipe),
-		_spell_recipe.rerolls
+		UpgradeCatalog.pick_random_options(3, _loadout),
+		_loadout.rerolls
 	)
 
 
 func _on_skip_pressed() -> void:
 	if state != State.LEVEL_UP:
 		return
-	_spell_recipe.add_reroll(1)
+	_loadout.add_reroll(1)
 	_player.heal(15)
 	_level_up_screen.close_screen()
 	_finish_level_up()
@@ -241,22 +241,24 @@ func _on_skip_pressed() -> void:
 
 func _on_upgrade_selected(option: Dictionary) -> void:
 	var id: String = str(option.get("id", ""))
-	if id == "evolve_current":
-		_spell_recipe.evolve_current()
-		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+	if id.begins_with("add_"):
+		_loadout.add_spell(id.trim_prefix("add_"))
+	elif id.begins_with("evolve_"):
+		var idx: int = int(id.trim_prefix("evolve_"))
+		_loadout.evolve_slot(idx)
 	elif id.begins_with("fuse_"):
-		_spell_recipe.fuse_with(id.trim_prefix("fuse_"))
-		_hud.update_spell_summary(_spell_recipe.get_summary_text())
-		_player.queue_redraw()
+		var parts: PackedStringArray = id.trim_prefix("fuse_").split("_")
+		if parts.size() == 2:
+			_loadout.fuse_slots(int(parts[0]), int(parts[1]))
 	elif id.begins_with("trig_"):
-		_spell_recipe.add_trigger(id.trim_prefix("trig_"))
-		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+		_loadout.add_trigger(id.trim_prefix("trig_"))
 	elif id.begins_with("mod_"):
-		_spell_recipe.add_modifier(id.trim_prefix("mod_"))
-		_hud.update_spell_summary(_spell_recipe.get_summary_text())
+		_loadout.add_modifier(id.trim_prefix("mod_"))
 	else:
 		_player.apply_upgrade(id)
 
+	_hud.update_slots(_loadout)
+	_player.queue_redraw()
 	_finish_level_up()
 
 
