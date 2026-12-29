@@ -1,0 +1,80 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/v25d/main_25d.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/v25d/player_25d.gd" id="2_player"]
+[ext_resource type="Script" path="res://scripts/v25d/pool_3d.gd" id="3_pool"]
+[ext_resource type="Script" path="res://scripts/v25d/floating_joystick.gd" id="4_joy"]
+
+[sub_resource type="Environment" id="Environment_25d"]
+background_mode = 1
+background_color = Color(0.055, 0.06, 0.08, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.78, 0.9, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 4
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_arena"]
+size = Vector2(58, 58)
+
+[node name="Main25D" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_25d")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-58, -35, 0)
+light_energy = 1.05
+shadow_enabled = false
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.642788, 0.766044, 0, -0.766044, 0.642788, 0, 19.5, 16.35)
+current = true
+fov = 30.0
+near = 0.5
+far = 120.0
+
+[node name="ArenaFloor" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_arena")
+cast_shadow = 0
+
+[node name="Pools" type="Node3D" parent="."]
+
+[node name="EnemyPool" type="Node3D" parent="Pools"]
+script = ExtResource("3_pool")
+prewarm_count = 48
+
+[node name="ProjectilePool" type="Node3D" parent="Pools"]
+script = ExtResource("3_pool")
+prewarm_count = 48
+
+[node name="GroundMarkPool" type="Node3D" parent="Pools"]
+script = ExtResource("3_pool")
+prewarm_count = 36
+
+[node name="XpPool" type="Node3D" parent="Pools"]
+script = ExtResource("3_pool")
+prewarm_count = 48
+
+[node name="EffectPool" type="Node3D" parent="Pools"]
+script = ExtResource("3_pool")
+prewarm_count = 16
+
+[node name="DamageNumberPool" type="Node3D" parent="Pools"]
+script = ExtResource("3_pool")
+prewarm_count = 32
+
+[node name="Player25D" type="CharacterBody3D" parent="."]
+script = ExtResource("2_player")
+
+[node name="HUDLayer" type="CanvasLayer" parent="."]
+
+[node name="FloatingJoystick" type="Control" parent="HUDLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_joy")
