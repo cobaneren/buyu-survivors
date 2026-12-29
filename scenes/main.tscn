@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_controller.gd" id="1_gc"]
 [ext_resource type="Script" path="res://scripts/world/arena_background.gd" id="2_bg"]
@@ -17,6 +17,12 @@
 [ext_resource type="PackedScene" path="res://scenes/spell_pulse.tscn" id="15_pulse"]
 [ext_resource type="PackedScene" path="res://scenes/ui/element_select_screen.tscn" id="16_elsel"]
 [ext_resource type="PackedScene" path="res://scenes/hazard_zone.tscn" id="17_hazard"]
+[ext_resource type="PackedScene" path="res://scenes/spells/sky_blast.tscn" id="18_sky"]
+[ext_resource type="PackedScene" path="res://scenes/fx/lightning_bolt.tscn" id="19_bolt"]
+[ext_resource type="PackedScene" path="res://scenes/fx/damage_number.tscn" id="20_dmg"]
+[ext_resource type="PackedScene" path="res://scenes/fx/death_burst.tscn" id="21_burst"]
+[ext_resource type="Script" path="res://scripts/spells/orbit_stone.gd" id="22_orbit"]
+[ext_resource type="Script" path="res://scripts/core/sound_fx.gd" id="23_sfx"]
 
 [node name="Main" type="Node2D"]
 
@@ -28,19 +34,19 @@ script = ExtResource("2_bg")
 script = ExtResource("3_pool")
 scene = ExtResource("12_gem")
 initial_size = 64
-max_size = 220
+max_size = 240
 
 [node name="EnemyPool" type="Node2D" parent="."]
 script = ExtResource("3_pool")
 scene = ExtResource("6_enemy")
-initial_size = 48
-max_size = 160
+initial_size = 64
+max_size = 180
 
 [node name="ProjectilePool" type="Node2D" parent="."]
 script = ExtResource("3_pool")
 scene = ExtResource("7_drop")
-initial_size = 48
-max_size = 220
+initial_size = 64
+max_size = 240
 
 [node name="SpellPulsePool" type="Node2D" parent="."]
 script = ExtResource("3_pool")
@@ -54,7 +60,38 @@ scene = ExtResource("17_hazard")
 initial_size = 16
 max_size = 48
 
+[node name="SkyBlastPool" type="Node2D" parent="."]
+script = ExtResource("3_pool")
+scene = ExtResource("18_sky")
+initial_size = 12
+max_size = 36
+
+[node name="LightningPool" type="Node2D" parent="."]
+script = ExtResource("3_pool")
+scene = ExtResource("19_bolt")
+initial_size = 16
+max_size = 48
+
+[node name="DamageNumberPool" type="Node2D" parent="."]
+script = ExtResource("3_pool")
+scene = ExtResource("20_dmg")
+initial_size = 48
+max_size = 140
+
+[node name="DeathBurstPool" type="Node2D" parent="."]
+script = ExtResource("3_pool")
+scene = ExtResource("21_burst")
+initial_size = 24
+max_size = 80
+
+[node name="OrbitStone" type="Node2D" parent="."]
+z_index = 6
+script = ExtResource("22_orbit")
+
 [node name="Player" parent="." instance=ExtResource("5_player")]
+
+[node name="SoundFX" type="Node" parent="."]
+script = ExtResource("23_sfx")
 
 [node name="EnemySpawner" type="Node" parent="."]
 script = ExtResource("4_spawner")
@@ -83,7 +120,13 @@ enemy_pool_path = NodePath("../EnemyPool")
 projectile_pool_path = NodePath("../ProjectilePool")
 spell_pulse_pool_path = NodePath("../SpellPulsePool")
 hazard_zone_pool_path = NodePath("../HazardZonePool")
+sky_blast_pool_path = NodePath("../SkyBlastPool")
+lightning_pool_path = NodePath("../LightningPool")
+damage_num_pool_path = NodePath("../DamageNumberPool")
+death_burst_pool_path = NodePath("../DeathBurstPool")
 xp_gem_pool_path = NodePath("../XpGemPool")
+orbit_stone_path = NodePath("../OrbitStone")
+sfx_path = NodePath("../SoundFX")
 enemy_spawner_path = NodePath("../EnemySpawner")
 level_system_path = NodePath("../LevelSystem")
 hud_path = NodePath("../UI/HUD")

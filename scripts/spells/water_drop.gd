@@ -324,7 +324,7 @@ func _draw() -> void:
 			draw_line(Vector2(-8, 0), Vector2(12, 0), _element_accent, 2.0)
 		"ice":
 			var shard: PackedVector2Array = PackedVector2Array([
-				Vector2(15, 0), Vector2(0, -8), Vector2(-12, 0), Vector2(0, 8)
+				Vector2(16, 0), Vector2(0, -8), Vector2(-12, 0), Vector2(0, 8)
 			])
 			draw_colored_polygon(shard, _element_color)
 			draw_polyline(PackedVector2Array([shard[0], shard[1], shard[2], shard[3], shard[0]]), _element_accent, 2.0)
@@ -336,18 +336,12 @@ func _draw() -> void:
 			draw_colored_polygon(rock, _element_color)
 			draw_polyline(PackedVector2Array([rock[0], rock[1], rock[2], rock[3], rock[4], rock[5], rock[0]]), _element_accent, 2.0)
 		"wind", "vine":
-			var blade: PackedVector2Array = PackedVector2Array([
-				Vector2(15, 0), Vector2(-4, -9), Vector2(-10, 0), Vector2(-4, 9)
-			])
-			draw_colored_polygon(blade, _element_color)
-			draw_line(Vector2(-8, 0), Vector2(12, 0), _element_accent, 2.0)
+			draw_arc(Vector2(-4, 0), 18.0, -0.95, 0.95, 16, _element_color, 5.0)
+			draw_arc(Vector2(-2, 0), 17.0, -0.75, 0.75, 12, _element_accent, 2.0)
 		"vortex":
 			draw_circle(Vector2.ZERO, 10.5, _element_color)
 			draw_arc(Vector2.ZERO, 7.0, 0.0, TAU * 0.75, 16, _element_accent, 2.5)
 		_:
-			var drop_pts: PackedVector2Array = PackedVector2Array([
-				Vector2(13, 0), Vector2(2, -7), Vector2(-7, -5),
-				Vector2(-10, 0), Vector2(-7, 5), Vector2(2, 7)
-			])
-			draw_colored_polygon(drop_pts, _element_color)
-			draw_circle(Vector2(-1, -2), 2.5, _element_accent)
+			# Geniş hilal dalga (Su Damlası / Dalga / Tsunami)
+			draw_arc(Vector2(-8, 0), 22.0, -1.05, 1.05, 18, _element_color, 6.5)
+			draw_arc(Vector2(-5, 0), 21.0, -0.82, 0.82, 14, _element_accent, 2.5)

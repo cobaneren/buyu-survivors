@@ -2,7 +2,8 @@ class_name GameController
 extends Node
 
 ## Oyunun ana durum yöneticisi (SELECT_ELEMENT / PLAYING / PAUSED / LEVEL_UP / GAME_OVER).
-## Saf 4 Büyü Slotu (aksesuar yok) + Lv 2+ Karışım (1 yuva boşalır).
+## Adım 7: Distinct weapon casts (SkyBlast, OrbitStone, LightningBolt), DamageNumbers,
+## DeathBursts, 4 düşman tipi ve sentez ses efektleri (SoundFX) bağlandı.
 
 enum State { SELECT_ELEMENT, PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 
@@ -11,7 +12,13 @@ enum State { SELECT_ELEMENT, PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 @export var projectile_pool_path: NodePath
 @export var spell_pulse_pool_path: NodePath
 @export var hazard_zone_pool_path: NodePath
+@export var sky_blast_pool_path: NodePath
+@export var lightning_pool_path: NodePath
+@export var damage_num_pool_path: NodePath
+@export var death_burst_pool_path: NodePath
 @export var xp_gem_pool_path: NodePath
+@export var orbit_stone_path: NodePath
+@export var sfx_path: NodePath
 @export var enemy_spawner_path: NodePath
 @export var level_system_path: NodePath
 @export var hud_path: NodePath
@@ -30,7 +37,13 @@ var _enemy_pool: NodePool
 var _projectile_pool: NodePool
 var _spell_pulse_pool: NodePool
 var _hazard_zone_pool: NodePool
+var _sky_blast_pool: NodePool
+var _lightning_pool: NodePool
+var _damage_num_pool: NodePool
+var _death_burst_pool: NodePool
 var _xp_gem_pool: NodePool
+var _orbit_stone: OrbitStone
+var _sfx: SoundFX
 var _enemy_spawner: EnemySpawner
 var _level_system: LevelSystem
 var _loadout: SpellLoadout = SpellLoadout.new()
@@ -51,7 +64,13 @@ func _ready() -> void:
 	_projectile_pool = get_node(projectile_pool_path) as NodePool
 	_spell_pulse_pool = get_node(spell_pulse_pool_path) as NodePool
 	_hazard_zone_pool = get_node(hazard_zone_pool_path) as NodePool
+	_sky_blast_pool = get_node(sky_blast_pool_path) as NodePool
+	_lightning_pool = get_node(lightning_pool_path) as NodePool
+	_damage_num_pool = get_node(damage_num_pool_path) as NodePool
+	_death_burst_pool = get_node(death_burst_pool_path) as NodePool
 	_xp_gem_pool = get_node(xp_gem_pool_path) as NodePool
+	_orbit_stone = get_node(orbit_stone_path) as OrbitStone
+	_sfx = get_node(sfx_path) as SoundFX
 	_enemy_spawner = get_node(enemy_spawner_path) as EnemySpawner
 	_level_system = get_node(level_system_path) as LevelSystem
 	_hud = get_node(hud_path) as HUD
@@ -61,11 +80,23 @@ func _ready() -> void:
 	_element_select_screen = get_node(element_select_screen_path) as ElementSelectScreen
 	_game_over_screen = get_node(game_over_screen_path) as GameOverScreen
 
-	_player.setup(_enemy_pool, _projectile_pool, _spell_pulse_pool, _hazard_zone_pool, _loadout, _joystick)
+	_orbit_stone.setup(_player, _enemy_pool, _spell_pulse_pool, _sfx)
+	_player.setup(
+		_enemy_pool,
+		_projectile_pool,
+		_spell_pulse_pool,
+		_hazard_zone_pool,
+		_sky_blast_pool,
+		_lightning_pool,
+		_orbit_stone,
+		_sfx,
+		_loadout,
+		_joystick
+	)
 	_player.health_changed.connect(_on_player_health_changed)
 	_player.died.connect(_on_player_died)
 
-	_enemy_spawner.setup(_player, _enemy_pool, _on_enemy_killed)
+	_enemy_spawner.setup(_player, _enemy_pool, _damage_num_pool, _death_burst_pool, _sfx, _on_enemy_killed)
 	_level_system.xp_changed.connect(_on_xp_changed)
 	_level_system.level_up.connect(_on_level_up)
 
@@ -144,6 +175,10 @@ func restart_game() -> void:
 	_projectile_pool.release_all()
 	_spell_pulse_pool.release_all()
 	_hazard_zone_pool.release_all()
+	_sky_blast_pool.release_all()
+	_lightning_pool.release_all()
+	_damage_num_pool.release_all()
+	_death_burst_pool.release_all()
 	_xp_gem_pool.release_all()
 	_enemy_spawner.reset_spawner()
 	_loadout.reset("water")
@@ -164,6 +199,7 @@ func restart_game() -> void:
 func _on_starting_element_selected(element_id: String) -> void:
 	_loadout.reset(element_id)
 	_hud.update_slots(_loadout)
+	_player.sync_orbit_stones()
 	_player.queue_redraw()
 	state = State.PLAYING
 	get_tree().paused = false
@@ -184,17 +220,19 @@ func _on_player_died() -> void:
 	_game_over_screen.open_screen(elapsed_time, kill_count)
 
 
-func _on_enemy_killed(death_pos: Vector2) -> void:
+func _on_enemy_killed(death_pos: Vector2, xp_amount: int) -> void:
 	kill_count += 1
 	_hud.update_stats(elapsed_time, kill_count)
 	var gem: XpGem = _xp_gem_pool.acquire() as XpGem
 	if gem != null:
-		gem.spawn(_xp_gem_pool, _player, death_pos, 15, _on_xp_gem_collected)
+		gem.spawn(_xp_gem_pool, _player, death_pos, xp_amount, _on_xp_gem_collected)
 
 
 func _on_xp_gem_collected(amount: int) -> void:
 	if state == State.GAME_OVER:
 		return
+	if _sfx != null:
+		_sfx.play("xp", 0.14)
 	_level_system.add_xp(amount)
 	if state == State.PLAYING and _level_system.has_pending_level_up():
 		_level_system.consume_pending_level_up()
@@ -208,6 +246,8 @@ func _on_level_up(new_level: int) -> void:
 	state = State.LEVEL_UP
 	_current_level_up_number = new_level
 	get_tree().paused = true
+	if _sfx != null:
+		_sfx.play("level_up", 0.03)
 	if _joystick != null:
 		_joystick.reset_stick()
 	_pause_menu.close_menu()
@@ -258,6 +298,7 @@ func _on_upgrade_selected(option: Dictionary) -> void:
 		_player.apply_upgrade(id)
 
 	_hud.update_slots(_loadout)
+	_player.sync_orbit_stones()
 	_player.queue_redraw()
 	_finish_level_up()
 
