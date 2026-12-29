@@ -220,7 +220,7 @@ func _die() -> void:
 	if _target != null and kind in ["tank", "elite"]:
 		_target.add_screen_shake(5.0 if kind == "elite" else 2.2)
 	if _on_killed.is_valid():
-		_on_killed.call(global_position, xp_value)
+		_on_killed.call(global_position, xp_value, kind == "elite")
 	if _pool != null:
 		_pool.release.call_deferred(self)
 

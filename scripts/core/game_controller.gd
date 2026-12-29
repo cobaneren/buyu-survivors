@@ -54,6 +54,7 @@ var _level_up_screen: LevelUpScreen
 var _element_select_screen: ElementSelectScreen
 var _game_over_screen: GameOverScreen
 var _current_level_up_number: int = 1
+var _pending_boss_rewards: int = 0
 
 
 func _ready() -> void:
@@ -105,8 +106,6 @@ func _ready() -> void:
 	_pause_menu.restart_pressed.connect(restart_game)
 	_pause_menu.fullscreen_pressed.connect(PlatformHelper.toggle_fullscreen)
 	_level_up_screen.option_selected.connect(_on_upgrade_selected)
-	_level_up_screen.reroll_pressed.connect(_on_reroll_pressed)
-	_level_up_screen.skip_pressed.connect(_on_skip_pressed)
 	_element_select_screen.element_selected.connect(_on_starting_element_selected)
 	_game_over_screen.restart_pressed.connect(restart_game)
 
@@ -169,6 +168,7 @@ func restart_game() -> void:
 	state = State.SELECT_ELEMENT
 	elapsed_time = 0.0
 	kill_count = 0
+	_pending_boss_rewards = 0
 	get_tree().paused = true
 
 	_enemy_pool.release_all()
@@ -220,12 +220,16 @@ func _on_player_died() -> void:
 	_game_over_screen.open_screen(elapsed_time, kill_count)
 
 
-func _on_enemy_killed(death_pos: Vector2, xp_amount: int) -> void:
+func _on_enemy_killed(death_pos: Vector2, xp_amount: int, is_elite: bool = false) -> void:
 	kill_count += 1
 	_hud.update_stats(elapsed_time, kill_count)
 	var gem: XpGem = _xp_gem_pool.acquire() as XpGem
 	if gem != null:
 		gem.spawn(_xp_gem_pool, _player, death_pos, xp_amount, _on_xp_gem_collected)
+	if is_elite and state != State.GAME_OVER:
+		_pending_boss_rewards += 1
+		if state == State.PLAYING:
+			_open_next_boss_reward()
 
 
 func _on_xp_gem_collected(amount: int) -> void:
@@ -251,32 +255,25 @@ func _on_level_up(new_level: int) -> void:
 	if _joystick != null:
 		_joystick.reset_stick()
 	_pause_menu.close_menu()
-	_level_up_screen.open_screen(
+	_level_up_screen.open_element_level_up(
 		new_level,
-		UpgradeCatalog.pick_random_options(3, _loadout),
-		_loadout.rerolls
+		UpgradeCatalog.get_element_choices(_loadout),
+		UpgradeCatalog.get_fusion_choices(_loadout)
 	)
 
 
-func _on_reroll_pressed() -> void:
-	if state != State.LEVEL_UP:
+func _open_next_boss_reward() -> void:
+	if _pending_boss_rewards <= 0:
 		return
-	if not _loadout.consume_reroll():
-		return
-	_level_up_screen.open_screen(
-		_current_level_up_number,
-		UpgradeCatalog.pick_random_options(3, _loadout),
-		_loadout.rerolls
-	)
-
-
-func _on_skip_pressed() -> void:
-	if state != State.LEVEL_UP:
-		return
-	_loadout.add_reroll(1)
-	_player.heal(15)
-	_level_up_screen.close_screen()
-	_finish_level_up()
+	_pending_boss_rewards -= 1
+	state = State.LEVEL_UP
+	get_tree().paused = true
+	if _sfx != null:
+		_sfx.play("level_up", 0.03)
+	if _joystick != null:
+		_joystick.reset_stick()
+	_pause_menu.close_menu()
+	_level_up_screen.open_boss_reward(UpgradeCatalog.pick_boss_reward_options(_loadout, 3))
 
 
 func _on_upgrade_selected(option: Dictionary) -> void:
@@ -304,7 +301,9 @@ func _on_upgrade_selected(option: Dictionary) -> void:
 
 
 func _finish_level_up() -> void:
-	if _level_system.has_pending_level_up():
+	if _pending_boss_rewards > 0:
+		_open_next_boss_reward()
+	elif _level_system.has_pending_level_up():
 		_level_system.consume_pending_level_up()
 	else:
 		state = State.PLAYING
