@@ -49,6 +49,18 @@ mouse_filter = 2
 value = 100.0
 show_percentage = false
 
+[node name="XpLabel" type="Label" parent="SafeArea/TopBar/HealthBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Seviye 1  (0 / 45 XP)"
+
+[node name="XpBar" type="ProgressBar" parent="SafeArea/TopBar/HealthBox"]
+custom_minimum_size = Vector2(240, 12)
+layout_mode = 2
+mouse_filter = 2
+max_value = 45.0
+show_percentage = false
+
 [node name="StatsBox" type="VBoxContainer" parent="SafeArea/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3

@@ -12,8 +12,16 @@ signal died
 @export var cast_interval: float = 0.65
 @export var cast_range: float = 650.0
 @export var hurt_invulnerability: float = 0.55
+@export var pickup_radius: float = 135.0
+@export var water_drop_damage: int = 12
 
 var current_hp: int = 100
+
+var _base_move_speed: float = 280.0
+var _base_max_hp: int = 100
+var _base_cast_interval: float = 0.65
+var _base_pickup_radius: float = 135.0
+var _base_water_drop_damage: int = 12
 
 var _enemy_pool: NodePool
 var _projectile_pool: NodePool
@@ -24,6 +32,14 @@ var _facing: Vector2 = Vector2.RIGHT
 var _hit_flash_timer: float = 0.0
 
 
+func _ready() -> void:
+	_base_move_speed = move_speed
+	_base_max_hp = max_hp
+	_base_cast_interval = cast_interval
+	_base_pickup_radius = pickup_radius
+	_base_water_drop_damage = water_drop_damage
+
+
 func setup(enemy_pool: NodePool, projectile_pool: NodePool, joystick: TouchJoystick) -> void:
 	_enemy_pool = enemy_pool
 	_projectile_pool = projectile_pool
@@ -31,6 +47,11 @@ func setup(enemy_pool: NodePool, projectile_pool: NodePool, joystick: TouchJoyst
 
 
 func reset_player() -> void:
+	move_speed = _base_move_speed
+	max_hp = _base_max_hp
+	cast_interval = _base_cast_interval
+	pickup_radius = _base_pickup_radius
+	water_drop_damage = _base_water_drop_damage
 	global_position = Vector2.ZERO
 	velocity = Vector2.ZERO
 	current_hp = max_hp
@@ -41,6 +62,25 @@ func reset_player() -> void:
 	modulate = Color.WHITE
 	health_changed.emit(current_hp, max_hp)
 	queue_redraw()
+
+
+func apply_upgrade(option_id: String) -> void:
+	match option_id:
+		"cast_speed":
+			cast_interval = maxf(0.18, cast_interval * 0.82)
+		"damage":
+			water_drop_damage += 6
+		"move_speed":
+			move_speed = minf(520.0, move_speed + 35.0)
+		"pickup_range":
+			pickup_radius = minf(380.0, pickup_radius + 50.0)
+		"heal":
+			current_hp = mini(max_hp, current_hp + 30)
+			health_changed.emit(current_hp, max_hp)
+		"max_hp":
+			max_hp += 20
+			current_hp = mini(max_hp, current_hp + 20)
+			health_changed.emit(current_hp, max_hp)
 
 
 func _physics_process(delta: float) -> void:
@@ -109,7 +149,7 @@ func _try_cast_water_drop() -> bool:
 	if dir.length_squared() < 0.001:
 		dir = _facing
 	_facing = dir
-	drop.launch(_projectile_pool, global_position + dir * 20.0, dir)
+	drop.launch(_projectile_pool, global_position + dir * 20.0, dir, water_drop_damage)
 	queue_redraw()
 	return true
 

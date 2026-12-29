@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_controller.gd" id="1_gc"]
 [ext_resource type="Script" path="res://scripts/world/arena_background.gd" id="2_bg"]
@@ -11,12 +11,21 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/virtual_joystick.tscn" id="9_joy"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="10_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_over_screen.tscn" id="11_go"]
+[ext_resource type="PackedScene" path="res://scenes/xp_gem.tscn" id="12_gem"]
+[ext_resource type="Script" path="res://scripts/systems/level_system.gd" id="13_lvl_sys"]
+[ext_resource type="PackedScene" path="res://scenes/ui/level_up_screen.tscn" id="14_lvl_ui"]
 
 [node name="Main" type="Node2D"]
 
 [node name="ArenaBackground" type="Node2D" parent="."]
 z_index = -10
 script = ExtResource("2_bg")
+
+[node name="XpGemPool" type="Node2D" parent="."]
+script = ExtResource("3_pool")
+scene = ExtResource("12_gem")
+initial_size = 64
+max_size = 220
 
 [node name="EnemyPool" type="Node2D" parent="."]
 script = ExtResource("3_pool")
@@ -35,6 +44,9 @@ max_size = 128
 [node name="EnemySpawner" type="Node" parent="."]
 script = ExtResource("4_spawner")
 
+[node name="LevelSystem" type="Node" parent="."]
+script = ExtResource("13_lvl_sys")
+
 [node name="UI" type="CanvasLayer" parent="."]
 
 [node name="HUD" parent="UI" instance=ExtResource("8_hud")]
@@ -43,6 +55,8 @@ script = ExtResource("4_spawner")
 
 [node name="PauseMenu" parent="UI" instance=ExtResource("10_pause")]
 
+[node name="LevelUpScreen" parent="UI" instance=ExtResource("14_lvl_ui")]
+
 [node name="GameOverScreen" parent="UI" instance=ExtResource("11_go")]
 
 [node name="GameController" type="Node" parent="."]
@@ -50,8 +64,11 @@ script = ExtResource("1_gc")
 player_path = NodePath("../Player")
 enemy_pool_path = NodePath("../EnemyPool")
 projectile_pool_path = NodePath("../ProjectilePool")
+xp_gem_pool_path = NodePath("../XpGemPool")
 enemy_spawner_path = NodePath("../EnemySpawner")
+level_system_path = NodePath("../LevelSystem")
 hud_path = NodePath("../UI/HUD")
 joystick_path = NodePath("../UI/VirtualJoystick")
 pause_menu_path = NodePath("../UI/PauseMenu")
+level_up_screen_path = NodePath("../UI/LevelUpScreen")
 game_over_screen_path = NodePath("../UI/GameOverScreen")

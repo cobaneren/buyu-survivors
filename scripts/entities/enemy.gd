@@ -86,7 +86,7 @@ func _die() -> void:
 		return
 	_alive = false
 	if _on_killed.is_valid():
-		_on_killed.call()
+		_on_killed.call(global_position)
 	if _pool != null:
 		_pool.release.call_deferred(self)
 

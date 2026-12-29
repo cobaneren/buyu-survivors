@@ -8,6 +8,8 @@ signal pause_pressed
 @onready var _safe_area: MarginContainer = $SafeArea
 @onready var _hp_bar: ProgressBar = $SafeArea/TopBar/HealthBox/HealthBar
 @onready var _hp_label: Label = $SafeArea/TopBar/HealthBox/HealthLabel
+@onready var _xp_bar: ProgressBar = $SafeArea/TopBar/HealthBox/XpBar
+@onready var _xp_label: Label = $SafeArea/TopBar/HealthBox/XpLabel
 @onready var _timer_label: Label = $SafeArea/TopBar/StatsBox/TimerLabel
 @onready var _kills_label: Label = $SafeArea/TopBar/StatsBox/KillsLabel
 @onready var _pause_button: Button = $SafeArea/TopBar/PauseButton
@@ -23,6 +25,12 @@ func update_health(current: int, maximum: int) -> void:
 	_hp_bar.max_value = maximum
 	_hp_bar.value = current
 	_hp_label.text = "Can: %d / %d" % [current, maximum]
+
+
+func update_xp(current: int, needed: int, level: int) -> void:
+	_xp_bar.max_value = maxi(1, needed)
+	_xp_bar.value = current
+	_xp_label.text = "Seviye %d  (%d / %d XP)" % [level, current, needed]
 
 
 func update_stats(elapsed_seconds: float, kills: int) -> void:

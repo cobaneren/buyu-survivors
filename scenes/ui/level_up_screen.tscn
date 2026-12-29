@@ -1,0 +1,73 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/level_up_screen.gd" id="1_lvl"]
+
+[node name="LevelUpScreen" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_lvl")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.05, 0.12, 0.82)
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 28
+
+[node name="Center" type="CenterContainer" parent="SafeArea"]
+layout_mode = 2
+
+[node name="Container" type="VBoxContainer" parent="SafeArea/Center"]
+layout_mode = 2
+theme_override_constants/separation = 26
+
+[node name="TitleLabel" type="Label" parent="SafeArea/Center/Container"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Seviye 2!  Bir parça seç:"
+horizontal_alignment = 1
+
+[node name="CardsRow" type="HBoxContainer" parent="SafeArea/Center/Container"]
+layout_mode = 2
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="Card1" type="Button" parent="SafeArea/Center/Container/CardsRow"]
+custom_minimum_size = Vector2(270, 230)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Seçenek 1"
+autowrap_mode = 2
+
+[node name="Card2" type="Button" parent="SafeArea/Center/Container/CardsRow"]
+custom_minimum_size = Vector2(270, 230)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Seçenek 2"
+autowrap_mode = 2
+
+[node name="Card3" type="Button" parent="SafeArea/Center/Container/CardsRow"]
+custom_minimum_size = Vector2(270, 230)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Seçenek 3"
+autowrap_mode = 2

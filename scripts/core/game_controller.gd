@@ -4,15 +4,18 @@ extends Node
 ## Oyunun ana durum yöneticisi (PLAYING / PAUSED / GAME_OVER).
 ## Android geri tuşu, arka plana geçince duraklatma, ESC ve F11 burada yönetilir.
 
-enum State { PLAYING, PAUSED, GAME_OVER }
+enum State { PLAYING, PAUSED, LEVEL_UP, GAME_OVER }
 
 @export var player_path: NodePath
 @export var enemy_pool_path: NodePath
 @export var projectile_pool_path: NodePath
+@export var xp_gem_pool_path: NodePath
 @export var enemy_spawner_path: NodePath
+@export var level_system_path: NodePath
 @export var hud_path: NodePath
 @export var joystick_path: NodePath
 @export var pause_menu_path: NodePath
+@export var level_up_screen_path: NodePath
 @export var game_over_screen_path: NodePath
 
 var state: State = State.PLAYING
@@ -22,10 +25,13 @@ var kill_count: int = 0
 var _player: Player
 var _enemy_pool: NodePool
 var _projectile_pool: NodePool
+var _xp_gem_pool: NodePool
 var _enemy_spawner: EnemySpawner
+var _level_system: LevelSystem
 var _hud: HUD
 var _joystick: TouchJoystick
 var _pause_menu: PauseMenu
+var _level_up_screen: LevelUpScreen
 var _game_over_screen: GameOverScreen
 
 
@@ -35,10 +41,13 @@ func _ready() -> void:
 	_player = get_node(player_path) as Player
 	_enemy_pool = get_node(enemy_pool_path) as NodePool
 	_projectile_pool = get_node(projectile_pool_path) as NodePool
+	_xp_gem_pool = get_node(xp_gem_pool_path) as NodePool
 	_enemy_spawner = get_node(enemy_spawner_path) as EnemySpawner
+	_level_system = get_node(level_system_path) as LevelSystem
 	_hud = get_node(hud_path) as HUD
 	_joystick = get_node(joystick_path) as TouchJoystick
 	_pause_menu = get_node(pause_menu_path) as PauseMenu
+	_level_up_screen = get_node(level_up_screen_path) as LevelUpScreen
 	_game_over_screen = get_node(game_over_screen_path) as GameOverScreen
 
 	_player.setup(_enemy_pool, _projectile_pool, _joystick)
@@ -46,11 +55,14 @@ func _ready() -> void:
 	_player.died.connect(_on_player_died)
 
 	_enemy_spawner.setup(_player, _enemy_pool, _on_enemy_killed)
+	_level_system.xp_changed.connect(_on_xp_changed)
+	_level_system.level_up.connect(_on_level_up)
 
 	_hud.pause_pressed.connect(toggle_pause)
 	_pause_menu.resume_pressed.connect(resume_game)
 	_pause_menu.restart_pressed.connect(restart_game)
 	_pause_menu.fullscreen_pressed.connect(PlatformHelper.toggle_fullscreen)
+	_level_up_screen.option_selected.connect(_on_upgrade_selected)
 	_game_over_screen.restart_pressed.connect(restart_game)
 
 	restart_game()
@@ -116,12 +128,15 @@ func restart_game() -> void:
 
 	_enemy_pool.release_all()
 	_projectile_pool.release_all()
+	_xp_gem_pool.release_all()
 	_enemy_spawner.reset_spawner()
 	_player.reset_player()
+	_level_system.reset()
 	if _joystick != null:
 		_joystick.reset_stick()
 
 	_pause_menu.close_menu()
+	_level_up_screen.close_screen()
 	_game_over_screen.close_screen()
 	_hud.update_health(_player.current_hp, _player.max_hp)
 	_hud.update_stats(elapsed_time, kill_count)
@@ -137,9 +152,43 @@ func _on_player_died() -> void:
 	if _joystick != null:
 		_joystick.reset_stick()
 	_pause_menu.close_menu()
+	_level_up_screen.close_screen()
 	_game_over_screen.open_screen(elapsed_time, kill_count)
 
 
-func _on_enemy_killed() -> void:
+func _on_enemy_killed(death_pos: Vector2) -> void:
 	kill_count += 1
 	_hud.update_stats(elapsed_time, kill_count)
+	var gem: XpGem = _xp_gem_pool.acquire() as XpGem
+	if gem != null:
+		gem.spawn(_xp_gem_pool, _player, death_pos, 15, _on_xp_gem_collected)
+
+
+func _on_xp_gem_collected(amount: int) -> void:
+	if state == State.GAME_OVER:
+		return
+	_level_system.add_xp(amount)
+	if state == State.PLAYING and _level_system.has_pending_level_up():
+		_level_system.consume_pending_level_up()
+
+
+func _on_xp_changed(current_xp: int, xp_needed: int, level: int) -> void:
+	_hud.update_xp(current_xp, xp_needed, level)
+
+
+func _on_level_up(new_level: int) -> void:
+	state = State.LEVEL_UP
+	get_tree().paused = true
+	if _joystick != null:
+		_joystick.reset_stick()
+	_pause_menu.close_menu()
+	_level_up_screen.open_screen(new_level, UpgradeCatalog.pick_random_options(3))
+
+
+func _on_upgrade_selected(option: Dictionary) -> void:
+	_player.apply_upgrade(str(option.get("id", "")))
+	if _level_system.has_pending_level_up():
+		_level_system.consume_pending_level_up()
+	else:
+		state = State.PLAYING
+		get_tree().paused = false

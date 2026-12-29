@@ -18,11 +18,13 @@ func _ready() -> void:
 	area_entered.connect(_on_area_entered)
 
 
-func launch(pool: NodePool, start_pos: Vector2, direction: Vector2) -> void:
+func launch(pool: NodePool, start_pos: Vector2, direction: Vector2, custom_damage: int = -1) -> void:
 	_pool = pool
 	_direction = direction.normalized()
 	_life_timer = lifetime
 	_active = true
+	if custom_damage > 0:
+		damage = custom_damage
 	global_position = start_pos
 	rotation = _direction.angle()
 	set_deferred("monitoring", true)
